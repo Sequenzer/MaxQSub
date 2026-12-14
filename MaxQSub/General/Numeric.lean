@@ -55,6 +55,13 @@ theorem endedDimension_succ_le (hy : 4 ≤ y) (i : ℕ) :
     rw [endedDimension_succ_succ]
     linarith [endedDimension_pos hy i]
 
+theorem dimension_lt_succ (hy : 5 ≤ y) (i : ℕ) : dimension y i < dimension y (i + 1) := by
+  nlinarith [dimension_growth (by linarith : 4 ≤ y) i]
+
+theorem endedDimension_lt_succ (hy : 5 ≤ y) (i : ℕ) :
+    endedDimension y i < endedDimension y (i + 1) := by
+  nlinarith [endedDimension_growth (by linarith : 4 ≤ y) i]
+
 theorem dimension_eq_add (y : ℝ) (i : ℕ) :
     dimension y (i + 1) = endedDimension y (i + 1) + endedDimension y i := by
   induction i using Nat.twoStepInduction with

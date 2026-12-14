@@ -236,7 +236,7 @@ theorem trace_mul_eq_pair {A M : LetterMatrix N r} {Z : Word N → ℂ}
   rw [← sum_words_reverse, sum_words_eq_sum_ofFn, Matrix.diag_apply, Matrix.mul_apply]
   simp [vec_ofFn, hZ]
 
-theorem lower_append_right {i : ℕ} (v : Word N → ℂ) {I : Word N} (hi : i < 2 * I.length + 1)
+theorem lower_append_right {E : Type*} [AddCommGroup E] {i : ℕ} (v : Word N → E) {I : Word N} (hi : i < 2 * I.length + 1)
     (K : Word N) : lower i v (I ++ K) = lower i (fun J => v (J ++ K)) I := by
   induction I generalizing i v with
   | nil =>
@@ -246,14 +246,15 @@ theorem lower_append_right {i : ℕ} (v : Word N → ℂ) {I : Word N} (hi : i <
     obtain _ | _ | i := i
     · simp [lower]
     · simp [lower]
-    · have shift : ∀ (u : Word N → ℂ) J, lower (i + 2) u (a :: J) =
+    · have shift : ∀ (u : Word N → E) J, lower (i + 2) u (a :: J) =
           lower i (fun L => u (a :: L)) J := fun u J => by
         simp only [lower, Nat.add_mod_right, Nat.add_div_right i two_pos]
         split_ifs <;> rfl
       rw [List.cons_append, shift, shift]
       exact ih _ (by simp at hi; omega)
 
-theorem lower_reverse {i m : ℕ} (hi : i < 2 * m - 1) (v : Word N → ℂ) {I : Word N}
+theorem lower_reverse {E : Type*} [AddCommGroup E] {i m : ℕ} (hi : i < 2 * m - 1)
+    (v : Word N → E) {I : Word N}
     (hI : I.length + 1 = m) :
     lower (2 * m - 2 - i) v I = lower i (fun J => v J.reverse) I.reverse := by
   obtain ⟨x, rfl | rfl⟩ := i.even_or_odd'
@@ -346,50 +347,9 @@ theorem gramVector_append {s : ℕ} (w : Word N → ℂ) {I : Word N} (hI : I.le
   rw [MagicUnitary.tensor, List.take_left' hlen, List.drop_left' hlen]
   simp [MagicUnitary.conjReverse]
 
-theorem IsHighest.sum_eq_zero {k : ℕ} {w : Word N → ℂ} (hw : IsHighest k w) {I J : Word N}
-    (h : I.length + J.length + 1 = k) : ∑ a, w (I ++ a :: J) = 0 := by
-  rw [← cap_append]
-  exact hw.capFree _ (by omega) _ (by simp; omega)
-
-theorem IsHighest.eq_zero_of_repeat {k : ℕ} {w : Word N → ℂ} (hw : IsHighest k w) {I J : Word N}
-    {a : Fin N} (h : I.length + J.length + 2 = k) : w (I ++ a :: a :: J) = 0 := by
-  rw [← merge_append w]
-  exact hw.mergeFree _ (by omega) _ (by simp; omega)
-
-theorem isHighest_of_pointwise {v : Word N → ℂ}
-    (hcap : ∀ I J : Word N, I.length + J.length + 1 = r → ∑ a, v (I ++ a :: J) = 0)
-    (hmerge : ∀ (I J : Word N) a, I.length + J.length + 2 = r → v (I ++ a :: a :: J) = 0) :
-    IsHighest r v where
-  capFree x hx I hI := by
-    have := cap_append v (I.take x) (I.drop x)
-    rw [List.take_append_drop, List.length_take, min_eq_left (by omega)] at this
-    exact this.trans (hcap _ _ (by simp; omega))
-  mergeFree x hx I hI := by
-    have hsplit : I = I.take x ++ I[x] :: I.drop (x + 1) := by simp
-    have := merge_append v (I.take x) (I.drop (x + 1)) I[x]
-    rw [← hsplit, List.length_take, min_eq_left (by omega)] at this
-    exact this.trans (hmerge _ _ _ (by simp; omega))
-
-theorem IsHighest.intervalGram_left {s : ℕ} {w : Word N → ℂ} (hw : IsHighest (r + s) w)
-    (K : Word N) : IsHighest r fun I => intervalGram s w I K := by
-  refine isHighest_of_pointwise (fun I J h => ?_) fun I J a h => ?_
-  · simp only [intervalGram]
-    rw [Finset.sum_comm]
-    refine Finset.sum_eq_zero fun L hL => ?_
-    rw [← Finset.sum_mul]
-    simp only [List.append_assoc, List.cons_append]
-    rw [hw.sum_eq_zero (by simp [mem_words.1 hL]; omega), zero_mul]
-  · refine Finset.sum_eq_zero fun L hL => ?_
-    simp only [List.append_assoc, List.cons_append]
-    rw [hw.eq_zero_of_repeat (by simp [mem_words.1 hL]; omega), zero_mul]
-
 theorem star_intervalGram (s : ℕ) (w : Word N → ℂ) (I K : Word N) :
     star (intervalGram s w I K) = intervalGram s w K I := by
   simp [intervalGram, mul_comm]
-
-theorem IsHighest.star {v : Word N → ℂ} (hv : IsHighest r v) : IsHighest r fun I => star (v I) :=
-  isHighest_of_pointwise (fun I J h => by rw [← star_sum, hv.sum_eq_zero h, star_zero])
-    fun I J a h => by rw [hv.eq_zero_of_repeat h, star_zero]
 
 theorem trace_intervalGram (s : ℕ) (w : Word N → ℂ) : trace (kernelMatrix r (intervalGram s w)) =
     (∑ I ∈ words N (r + s), ‖w I‖ ^ 2 : ℝ) := by
@@ -403,11 +363,20 @@ theorem star_kernelMatrix_intervalGram (s : ℕ) (w : Word N → ℂ) :
   ext g h
   exact star_intervalGram s w _ _
 
-theorem generator_mul_intervalGram {s i : ℕ} {w : Word N → ℂ} (hw : IsHighest (r + s) w)
+theorem generator_mul_intervalGram {s i : ℕ} {w : Word N → ℂ} (hw : IsKilled (2 * r - 1) (r + s) w)
     (hi : i < 2 * r - 1) : generator N r i * kernelMatrix r (intervalGram s w) = 0 := by
   ext g h
-  exact congrFun ((lower_eq_zero_iff hi _).1
-    ((isHighest_iff_lower _).1 (hw.intervalGram_left (List.ofFn h)) i hi)) g
+  suffices hzero : ∀ I, I.length + 1 = r →
+      lower i (fun I => intervalGram s w I (List.ofFn h)) I = 0 from
+    congrFun ((lower_eq_zero_iff hi fun I => intervalGram s w I (List.ofFn h)).1 hzero) g
+  intro I hI
+  have hlinear : (fun I => intervalGram s w I (List.ofFn h)) =
+      fun I => ∑ J ∈ words N s, star (w (List.ofFn h ++ J)) • w (I ++ J) :=
+    funext fun I => Finset.sum_congr rfl fun _ _ => mul_comm _ _
+  rw [hlinear, lower_sum]
+  refine Finset.sum_eq_zero fun J hJ => ?_
+  rw [lower_smul, ← lower_append_right _ (by omega),
+    hw i hi _ (by simp [mem_words.1 hJ]; omega), smul_zero]
 
 theorem mul_generator_eq_zero {A : LetterMatrix N r} (hA : star A = A) {i : ℕ}
     (h : generator N r i * A = 0) : A * generator N r i = 0 := by
@@ -428,15 +397,12 @@ theorem MagicUnitary.IsFixed.gramVector {A : Type*} [CStarAlgebra A] {M : MagicU
   have := h.tensor h.conjReverse
   rwa [show r + s + (r + s) = r + 2 * s + r by ring] at this
 
-theorem MagicUnitary.IsFirstDifference.intervalGram_eq {A : Type*} [CStarAlgebra A]
-    {M : MagicUnitary N A} (hN : 4 ≤ N) {s : ℕ} {z w : Word N → ℂ}
-    (h : M.IsFirstDifference (r + s) z) (hfix : M.IsFixed (r + s) w) (hw : IsHighest (r + s) w)
-    (hrs : r < s) : kernelMatrix r (intervalGram s w) =
+theorem intervalGram_eq (hN : 4 ≤ N) {s : ℕ} {w : Word N → ℂ}
+    (hfree : IsNoncrossing (2 * r) (gramVector r s w)) (hw : IsKilled (2 * r - 1) (r + s) w) : kernelMatrix r (intervalGram s w) =
       (((∑ I ∈ words N (r + s), ‖w I‖ ^ 2) / dimension (N : ℝ) r : ℝ) : ℂ) •
         partialProjection N r (2 * r - 1) := by
   have hN' : (4 : ℝ) ≤ N := by exact_mod_cast hN
-  have hfree := (isNoncrossing_iff.2 (h.lower _ (by omega) _ hfix.gramVector)).conj
-  obtain ⟨β, hβ⟩ := hfree.exists_pair_eq_closure
+  obtain ⟨β, hβ⟩ := hfree.conj.exists_pair_eq_closure
   have key : ∀ X : LetterMatrix N r, star X = X → (∀ i < 2 * r - 1, generator N r i * X = 0) →
       trace (X * kernelMatrix r (intervalGram s w)) = β * trace X := fun X hX hkill => by
     rw [trace_mul_intervalGram, hβ _ (isCut_vec hkill fun i hi => mul_generator_eq_zero hX
@@ -537,18 +503,15 @@ theorem pair_vec_eq_pair_merge {X : LetterMatrix N (r + 1)}
   rw [pair_comm, pair_congr (fun _ _ => rfl) fun L hL => vec_eq_dup hX hL, pair_comm (2 * r + 1)]
   exact pair_dup (b := 2 * r + 1) (x := r) (by omega) _ _
 
-theorem MagicUnitary.IsFirstDifference.letterPart_intervalGram_eq {A : Type*} [CStarAlgebra A]
-    {M : MagicUnitary N A} (hN : 4 ≤ N) {s : ℕ} {z w : Word N → ℂ}
-    (h : M.IsFirstDifference (r + 1 + s) z) (hfix : M.IsFixed (r + 1 + s) w)
-    (hw : IsHighest (r + 1 + s) w) (hrs : r < s) :
+theorem letterPart_intervalGram_eq (hN : 4 ≤ N) {s : ℕ} {w : Word N → ℂ}
+    (hmerge : IsNoncrossing (2 * r + 1) (merge r (gramVector (r + 1) s w)))
+    (hw : IsKilled (2 * (r + 1) - 1) (r + 1 + s) w) :
     letterPart (Fin.last r) (kernelMatrix (r + 1) (intervalGram s w)) =
       (((∑ I ∈ words N (r + 1 + s), ‖w I‖ ^ 2) / (N * endedDimension (N : ℝ) r) : ℝ) : ℂ) •
         partialProjection N (r + 1) (2 * r) := by
   have hN' : (4 : ℝ) ≤ N := by exact_mod_cast hN
-  have hfixed : M.IsFixed (2 * r + 1) (merge r (gramVector (r + 1) s w)) :=
-    MagicUnitary.IsFixed.merge (by omega) hfix.gramVector
   have hfree : IsNoncrossing (2 * r + 1) (merge r fun L => star (gramVector (r + 1) s w L)) := by
-    refine (isNoncrossing_iff.2 (h.lower _ (by omega) _ hfixed)).conj.congr fun L hL => ?_
+    refine hmerge.conj.congr fun L hL => ?_
     obtain ⟨P, a, Q, rfl, rfl⟩ : ∃ (P : Word N) (a : Fin N) (Q : Word N), L = P ++ a :: Q ∧
         P.length = r := ⟨L.take r, L[r], L.drop (r + 1), by simp, by simp; omega⟩
     rw [merge_append, merge_append]
@@ -756,21 +719,16 @@ theorem pair_vec_eq_pair_closeEnds {X : LetterMatrix N (r + 2)}
     pair_congr (fun L hL => lower_vec_eq_cyclicDup hfirst hL) fun _ _ => rfl]
   exact pair_cyclicDup (k := 2 * r + 1) _ _
 
-theorem MagicUnitary.IsFirstDifference.bothParts_intervalGram_eq {A : Type*} [CStarAlgebra A]
-    {M : MagicUnitary N A} (hN : 4 ≤ N) {s : ℕ} {z w : Word N → ℂ}
-    (h : M.IsFirstDifference (r + 2 + s) z) (hfix : M.IsFixed (r + 2 + s) w)
-    (hw : IsHighest (r + 2 + s) w) (hrs : r < s) :
+theorem bothParts_intervalGram_eq (hN : 4 ≤ N) {s : ℕ} {w : Word N → ℂ}
+    (hclosed : IsNoncrossing (2 * r + 2) (closeEnds (merge (r + 1) (gramVector (r + 2) s w))))
+    (hw : IsKilled (2 * (r + 2) - 1) (r + 2 + s) w) :
     letterPart 0 (letterPart (Fin.last (r + 1)) (kernelMatrix (r + 2) (intervalGram s w))) =
       (((∑ I ∈ words N (r + 2 + s), ‖w I‖ ^ 2) / (N * dimension (N : ℝ) (r + 1)) : ℝ) : ℂ) •
         innerProjection N r := by
   have hN' : (4 : ℝ) ≤ N := by exact_mod_cast hN
-  have hfixed : M.IsFixed (2 * r + 2)
-      (closeEnds (merge (r + 1) (gramVector (r + 2) s w))) :=
-    MagicUnitary.IsFixed.merge (by omega) (MagicUnitary.IsFixed.rotate
-      (MagicUnitary.IsFixed.merge (k := 2 * r + 3) (by omega) hfix.gramVector))
   have hfree : IsNoncrossing (2 * r + 2)
-      (closeEnds (General.lower (2 * r + 3) fun L => star (gramVector (r + 2) s w L))) := by
-    refine (isNoncrossing_iff.2 (h.lower _ (by omega) _ hfixed)).conj.congr fun L hL => ?_
+      (closeEnds (lower (2 * r + 3) fun L => star (gramVector (r + 2) s w L))) := by
+    refine hclosed.conj.congr fun L hL => ?_
     obtain ⟨a, I, rfl⟩ : ∃ a I, L = a :: I := List.exists_cons_of_length_pos (by omega)
     obtain ⟨P, c, Q, rfl, hP⟩ : ∃ (P : Word N) (c : Fin N) (Q : Word N), I = P ++ c :: Q ∧
         P.length = r := by

@@ -584,13 +584,13 @@ def crossing (f : Word N → ℂ) (a a' b b' : Fin N) (τ : Template N) : ℂ :=
   f (fill ![a, b, a, b] τ) - f (fill ![a, b, a, b'] τ) - f (fill ![a, b, a', b] τ) +
     f (fill ![a, b, a', b'] τ)
 
-theorem single_append (f : Word N → ℂ) (P Q : Word N) (a : Fin N) :
+theorem single_append {E : Type*} [AddCommGroup E] (f : Word N → E) (P Q : Word N) (a : Fin N) :
     single P.length f (P ++ a :: Q) = f (P ++ Q) := by
   induction P generalizing f with
   | nil => simp
   | cons i P ih => simpa using ih fun J => f (i :: J)
 
-theorem dup_append (f : Word N → ℂ) (P Q : Word N) (a b : Fin N) :
+theorem dup_append {E : Type*} [AddCommGroup E] (f : Word N → E) (P Q : Word N) (a b : Fin N) :
     dup P.length f (P ++ a :: b :: Q) = if a = b then f (P ++ a :: Q) else 0 := by
   induction P generalizing f with
   | nil => simp

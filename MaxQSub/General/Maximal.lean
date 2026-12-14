@@ -1,3 +1,4 @@
+import MaxQSub.General.Assembly
 import MaxQSub.General.Cited
 import MaxQSub.General.Six
 import MaxQSub.General.FiniteExclusion
@@ -18,7 +19,8 @@ variable (M : MagicUnitary N A)
 
 theorem comparison_of_isFirstDifference (hN : 6 ≤ N) {k : ℕ} (hk : 7 ≤ k) {z : Word N → ℂ}
     (hz : M.IsFirstDifference k z) {x : ℝ} (φ : M.SpectralState x) : Comparison N x k := by
-  sorry
+  obtain ⟨w, hw, hunit⟩ := hz.exists_isExotic
+  exact comparison_of_isExotic (by omega) hk hw hunit hz.isFreeBelow φ
 
 theorem exists_spectralState_six (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
     {k : ℕ} (hk : 7 ≤ k) {z : Word 6 → ℂ} (hz : M.IsFirstDifference k z) :
@@ -29,6 +31,11 @@ theorem not_isFirstDifference_seven (M : MagicUnitary 7 A) (hS : M.ContainsSym) 
     (hk : 7 ≤ k) (z : Word 7 → ℂ) : ¬ M.IsFirstDifference k z := by
   sorry
 
+theorem not_isFirstDifference_of_eight_le (hN : 8 ≤ N) (hS : M.ContainsSym) {k : ℕ} (hk : 7 ≤ k)
+    (z : Word N → ℂ) : ¬ M.IsFirstDifference k z := fun hz => by
+  obtain ⟨φ⟩ := M.nonempty_spectralState_transposition (by omega) hS
+  exact not_comparison_transposition hN hk (M.comparison_of_isFirstDifference (by omega) hk hz φ)
+
 theorem not_isFirstDifference (hN : 6 ≤ N) (hΔ : M.HasCoproduct) (hS : M.ContainsSym) {k : ℕ}
     (hk : 7 ≤ k) (z : Word N → ℂ) : ¬ M.IsFirstDifference k z := by
   intro hz
@@ -37,9 +44,7 @@ theorem not_isFirstDifference (hN : 6 ≤ N) (hΔ : M.HasCoproduct) (hS : M.Cont
     exact not_comparison_six hx hx' hk
       (by exact_mod_cast M.comparison_of_isFirstDifference le_rfl hk hz φ)
   · exact M.not_isFirstDifference_seven hS hk z hz
-  · obtain ⟨φ⟩ := M.nonempty_spectralState_transposition (by omega) hS
-    exact not_comparison_transposition hN hk
-      (M.comparison_of_isFirstDifference (by omega) hk hz φ)
+  · exact M.not_isFirstDifference_of_eight_le hN hS hk z hz
 
 end MagicUnitary
 

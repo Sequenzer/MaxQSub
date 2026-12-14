@@ -131,13 +131,6 @@ theorem isSpread (hN : 8 ≤ N) : IsSpread (dimension N) (endedDimension N) (N -
     le_div_iff₀ h3]
   linarith [dimension_le_ended hN i]
 
-theorem dimension_lt_succ (hN : 5 ≤ N) (i : ℕ) : dimension N i < dimension N (i + 1) := by
-  nlinarith [dimension_growth (by linarith : 4 ≤ N) i]
-
-theorem endedDimension_lt_succ (hN : 5 ≤ N) (i : ℕ) :
-    endedDimension N i < endedDimension N (i + 1) := by
-  nlinarith [endedDimension_growth (by linarith : 4 ≤ N) i]
-
 theorem odd_gap (hN : 8 ≤ N) (j : ℕ) : 4 * (N - 1) ^ 2 / (N - 2) ^ 2 ≤
     (dimensionRatio N (N - 2) (j + 4) - dimensionRatio N (N - 2) (j + 4 + 1)) ^ 2 /
       (1 / dimension N (j + 4) - 1 / dimension N (j + 4 + 1)) := by

@@ -9,4 +9,3 @@ import MaxQSub.Positivity
 import MaxQSub.Rigidity
 import MaxQSub.General.Maximal
 import MaxQSub.General.Model
-import MaxQSub.General.Gram

@@ -426,6 +426,9 @@ theorem lower_congr {T S : Word N → E} {i m : ℕ} (hi : i < 2 * m + 1)
   · simpa using cap_congr (by omega) h hI
   · simpa using merge_congr (by omega) h hI
 
+def IsKilled (q n : ℕ) (T : Word N → E) : Prop :=
+  ∀ i < q, ∀ I, I.length + 1 = n → lower i T I = 0
+
 variable [Module ℂ E]
 
 theorem cap_cap_of_le {x y : ℕ} (h : x ≤ y) (T : Word N → E) (I : Word N) :
@@ -455,6 +458,22 @@ theorem lower_lower {i j : ℕ} (h : i ≤ j) (T : Word N → E) (I : Word N) :
   · simpa [show 2 * y + 1 + 2 = 2 * (y + 1) + 1 by ring] using cap_merge_of_le (by omega) T I
   · simpa [show 2 * y + 2 = 2 * (y + 1) by ring] using merge_cap_of_lt (by omega) T I
   · simpa [show 2 * y + 1 + 2 = 2 * (y + 1) + 1 by ring] using merge_merge_of_le (by omega) T I
+
+def lowerL (i : ℕ) : (Word N → E) →ₗ[ℂ] Word N → E :=
+  if i % 2 = 0 then capL (i / 2) else mergeL (i / 2)
+
+theorem lowerL_apply (i : ℕ) (T : Word N → E) : lowerL i T = lower i T := by
+  unfold lowerL lower
+  split_ifs <;> rfl
+
+theorem lower_sum {ι : Type*} (s : Finset ι) (T : ι → Word N → E) (i : ℕ) (I : Word N) :
+    lower i (fun J => ∑ t ∈ s, T t J) I = ∑ t ∈ s, lower i (T t) I := by
+  simpa [lowerL_apply, Finset.sum_fn] using congrFun (map_sum (lowerL i) T s) I
+
+theorem lower_smul (c : ℂ) (T : Word N → E) (i : ℕ) (I : Word N) :
+    lower i (fun J => c • T J) I = c • lower i T I := by
+  rw [← lowerL_apply, ← lowerL_apply]
+  exact congrFun (map_smul (lowerL i) c T) I
 
 theorem lower_eq_zero {T : Word N → E} {i m : ℕ} (hi : i < 2 * m + 1)
     (h : ∀ J, J.length = m + 1 → T J = 0) {I : Word N} (hI : I.length = m) :
