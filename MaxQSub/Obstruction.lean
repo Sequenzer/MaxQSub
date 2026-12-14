@@ -73,6 +73,10 @@ theorem exists_perm_extend {m : ℕ} {f g : Fin m → Fin 6} (hf : Function.Inje
   rw [Equiv.extendSubtype_apply_of_mem e (f i) ⟨i, rfl⟩]
   simp [e]
 
+theorem injective2 {a b : Fin 6} (hab : a ≠ b) : Function.Injective ![a, b] := by
+  intro i i' h
+  fin_cases i <;> fin_cases i' <;> simp_all
+
 theorem injective4 {a b c d : Fin 6} (hab : a ≠ b) (hac : a ≠ c) (had : a ≠ d) (hbc : b ≠ c)
     (hbd : b ≠ d) (hcd : c ≠ d) : Function.Injective ![a, b, c, d] := by
   intro i i' h
@@ -122,13 +126,28 @@ theorem obstruction_iii {a b c j : Fin 6} (hab : a ≠ b)
     rw [← hsum, M.row, mul_one, mul_assoc (M.u a c * M.u b j) (M.u a c) (M.u a c), M.idem]
   exact (M.obstruction_i a b c j).1 (commute_of_pwp (M.proj a c) (M.proj b j) key)
 
+theorem commute_iff_mono {a b c j : Fin 6} :
+    M.u a c * M.u b j = M.u b j * M.u a c ↔ ∀ k, k ≠ c → M.mono [(a, c), (b, j), (a, k)] = 0 := by
+  constructor
+  · intro h k hkc
+    calc M.mono [(a, c), (b, j), (a, k)] = M.u b j * (M.u a c * M.u a k) := by
+          simp only [mono, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
+          rw [← mul_assoc, h, mul_assoc]
+      _ = 0 := by rw [M.row_orth a (Ne.symm hkc), mul_zero]
+  · intro h
+    refine (M.obstruction_i a b c j).2 (sub_eq_zero.2 ?_)
+    calc M.u a c * M.u b j = M.u a c * M.u b j * ∑ k, M.u a k := by rw [M.row, mul_one]
+      _ = _ := by
+        rw [Finset.mul_sum]
+        exact Fintype.sum_eq_single c fun k hk => by simpa [mono, mul_assoc] using h k hk
+
 theorem deg3_commute (hM : M.Symmetric) {a b e c j : Fin 6}
     (hae : a ≠ e) (hbe : b ≠ e) (hcj : c ≠ j)
     (hm : M.mono [(a, c), (b, j), (e, c)] = 0) :
     M.u a c * M.u b j = M.u b j * M.u a c := by
   have hzero : ∀ r, r ≠ a → r ≠ b → M.u a c * M.u b j * M.u r c = 0 := by
     intro r hra hrb
-    have := (hM _ hm).1 (Equiv.swap e r) 1
+    have := hM _ hm (Equiv.swap e r) 1
     simpa [mono, relabel, Equiv.swap_apply_of_ne_of_ne, hae, hbe, hra.symm, hrb.symm,
       mul_assoc] using this
   refine (M.obstruction_i a b c j).2 (sub_eq_zero.2 ?_)
@@ -171,7 +190,7 @@ theorem deg4_13 (hM : M.Symmetric) {a b e f c j k : Fin 6}
     have h2 := hσ 2
     have h3 := hσ 3
     simp only [Matrix.cons_val] at h0 h1 h2 h3
-    simpa [relabel, h0, h1, h2, h3, hτc, hτj] using (hM _ hm).1 σ τ
+    simpa [relabel, h0, h1, h2, h3, hτc, hτj] using hM _ hm σ τ
   refine (M.obstruction_i a b c j).2 ?_
   by_cases hkj : k = j
   · refine M.obstruction_ii hab hcj (fun s hsa hsb => M.obs_mul_eq_zero hcj hcj.symm ?_)
@@ -204,7 +223,7 @@ theorem deg4_14 (hM : M.Symmetric) {a b e f c j k : Fin 6}
     by_cases hlk : l = k
     · rw [hlk, mul_assoc (M.u a c), M.col_orth k hbe, mul_zero, zero_mul]
     simpa [relabel, mono, Equiv.swap_apply_of_ne_of_ne, hcj, Ne.symm hlc, Ne.symm hjk,
-      Ne.symm hlk, mul_assoc] using (hM _ hm).1 1 (Equiv.swap j l)
+      Ne.symm hlk, mul_assoc] using hM _ hm 1 (Equiv.swap j l)
   calc M.mono [(a, c), (e, k), (f, c)] = M.u a c * (∑ l, M.u b l) * M.u e k * M.u f c := by
         simp [mono, M.row, mul_assoc]
     _ = 0 := by
@@ -214,6 +233,45 @@ theorem deg4_14 (hM : M.Symmetric) {a b e f c j k : Fin 6}
       · rw [hlj]
         simpa [mono, mul_assoc] using hm
       · exact hl l hlj
+
+theorem deg4_repeat (hM : M.Symmetric) {a b c j k : Fin 6}
+    (hab : a ≠ b) (hck : c ≠ k) (hjk : j ≠ k)
+    (hm : M.mono [(a, c), (b, j), (a, c), (b, k)] = 0) :
+    M.u a c * M.u b j = M.u b j * M.u a c := by
+  have hl : ∀ l, l ≠ j → M.u a c * M.u b j * M.u a c * M.u b l = 0 := by
+    intro l hlj
+    by_cases hlc : l = c
+    · rw [hlc, mul_assoc _ (M.u a c), M.col_orth c hab, mul_zero]
+    simpa [relabel, mono, mul_assoc, Equiv.swap_apply_of_ne_of_ne, hck, hjk,
+      Ne.symm hlc, Ne.symm hlj] using hM _ hm 1 (Equiv.swap k l)
+  have hw : M.u a c * M.u b j * M.u a c * M.u b j = M.u a c * M.u b j * M.u a c := by
+    calc _ = M.u a c * M.u b j * M.u a c * ∑ l, M.u b l := by
+          rw [Finset.mul_sum]
+          exact (Fintype.sum_eq_single j hl).symm
+      _ = _ := by rw [M.row, mul_one]
+  refine commute_of_pwp (M.proj a c) (M.proj b j) ?_
+  calc M.u a c * M.u b j * M.u a c = M.u a c * M.u b j * (M.u a c * M.u a c) := by rw [M.idem]
+    _ = M.u a c * M.u b j * M.u a c * M.u b j * M.u a c := by rw [hw, ← mul_assoc]
+
+theorem deg4_double (hM : M.Symmetric) {a b e c j k : Fin 6}
+    (hab : a ≠ b) (hae : a ≠ e) (hbe : b ≠ e) (hcj : c ≠ j) (hck : c ≠ k)
+    (hm : M.mono [(a, c), (b, j), (a, k), (e, j)] = 0) :
+    M.u e j * M.u a k = M.u a k * M.u e j := by
+  have hr : ∀ r, r ≠ e → M.u a c * M.u r j * M.u a k * M.u e j = 0 := by
+    intro r hre
+    by_cases hra : r = a
+    · rw [hra, M.row_orth a hcj, zero_mul, zero_mul]
+    simpa [relabel, mono, mul_assoc, Equiv.swap_apply_of_ne_of_ne, hab, hae, Ne.symm hbe,
+      Ne.symm hra, Ne.symm hre] using hM _ hm (Equiv.swap b r) 1
+  have hsum : M.u a c * M.u e j * M.u a k * M.u e j = 0 := by
+    calc _ = ∑ r, M.u a c * M.u r j * M.u a k * M.u e j :=
+          (Fintype.sum_eq_single e hr).symm
+      _ = M.u a c * (∑ r, M.u r j) * M.u a k * M.u e j := by
+          rw [Finset.mul_sum, Finset.sum_mul, Finset.sum_mul]
+      _ = 0 := by rw [M.col, mul_one, M.row_orth a hck, zero_mul]
+  refine M.deg4_repeat hM (Ne.symm hae) hcj.symm hck.symm ?_
+  simpa [mono, mul_assoc] using M.mono_reverse_eq_zero (l := [(a, c), (e, j), (a, k), (e, j)])
+    (by simpa [mono, mul_assoc] using hsum)
 
 end MagicUnitary
 

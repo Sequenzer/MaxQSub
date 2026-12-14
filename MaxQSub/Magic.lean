@@ -48,10 +48,7 @@ def mono (l : List (Fin 6 × Fin 6)) : A := (l.map fun x => M.u x.1 x.2).prod
 def relabel (σ τ : Equiv.Perm (Fin 6)) (l : List (Fin 6 × Fin 6)) : List (Fin 6 × Fin 6) :=
   l.map fun x => (σ x.1, τ x.2)
 
-def transpose (l : List (Fin 6 × Fin 6)) : List (Fin 6 × Fin 6) := l.map Prod.swap
-
-def Symmetric : Prop :=
-  ∀ l, M.mono l = 0 → (∀ σ τ, M.mono (relabel σ τ l) = 0) ∧ M.mono (transpose l) = 0
+def Symmetric : Prop := ∀ l, M.mono l = 0 → ∀ σ τ, M.mono (relabel σ τ l) = 0
 
 theorem star_mono (l : List (Fin 6 × Fin 6)) : star (M.mono l) = M.mono l.reverse := by
   induction l with
@@ -64,6 +61,21 @@ theorem star_mono (l : List (Fin 6 × Fin 6)) : star (M.mono l) = M.mono l.rever
 theorem mono_reverse_eq_zero {l : List (Fin 6 × Fin 6)} (h : M.mono l = 0) :
     M.mono l.reverse = 0 := by
   rw [← star_mono, h, star_zero]
+
+def transpose : MagicUnitary A where
+  u i j := M.u j i
+  proj i j := M.proj j i
+  row := M.col
+  col := M.row
+
+theorem mono_transpose (l : List (Fin 6 × Fin 6)) :
+    M.transpose.mono l = M.mono (l.map Prod.swap) := by
+  simp [mono, transpose, Function.comp_def]
+
+theorem symmetric_transpose (hM : M.Symmetric) : M.transpose.Symmetric := by
+  intro l hl σ τ
+  rw [mono_transpose] at hl ⊢
+  simpa [relabel, Function.comp_def] using hM _ hl τ σ
 
 end MagicUnitary
 
