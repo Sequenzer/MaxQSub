@@ -279,6 +279,13 @@ inductive IsNoncrossing : ℕ → (Word N → ℂ) → Prop
   | smul {k z} (c : ℂ) : IsNoncrossing k z → IsNoncrossing k (c • z)
   | congr {k z z'} : IsNoncrossing k z → (∀ I, I.length = k → z' I = z I) → IsNoncrossing k z'
 
+variable (N) in
+def noncrossingSpace (k : ℕ) : Submodule ℂ (Word N → ℂ) where
+  carrier := {z | IsNoncrossing k z ∧ ∀ I, I.length ≠ k → z I = 0}
+  zero_mem' := ⟨.zero, fun _ _ => rfl⟩
+  add_mem' := fun ⟨hx, hx'⟩ ⟨hy, hy'⟩ => ⟨hx.add hy, fun I hI => by simp [hx' I hI, hy' I hI]⟩
+  smul_mem' := fun c _ ⟨hx, hx'⟩ => ⟨hx.smul c, fun I hI => by simp [hx' I hI]⟩
+
 theorem exists_isFree (k : ℕ) : ∃ T : Kernel N, IsFree 0 k T := by
   induction k with
   | zero => exact ⟨_, .id⟩
@@ -671,6 +678,14 @@ theorem IsFirstDifference.exists_split (hS : M.ContainsSym) {k : ℕ} {z : Word 
   by_contra hzero
   push Not at hzero
   exact h.not_free (hq.congr fun I hI => sub_eq_zero.1 (hzero I hI)).isFree
+
+theorem noncrossingSpace_le_fixedSpace (k : ℕ) : noncrossingSpace N k ≤ M.fixedSpace k :=
+  fun _ ⟨hy, hy'⟩ => ⟨hy.isFixed M, hy'⟩
+
+theorem IsFirstDifference.fixedSpace_eq {k r : ℕ} {z : Word N → ℂ}
+    (hz : M.IsFirstDifference k z) (hr : r < k) : M.fixedSpace r = noncrossingSpace N r :=
+  le_antisymm (fun y ⟨hy, hy'⟩ => ⟨isNoncrossing_iff.2 (hz.lower r hr y hy), hy'⟩)
+    (M.noncrossingSpace_le_fixedSpace r)
 
 end MagicUnitary
 

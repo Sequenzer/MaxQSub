@@ -2,7 +2,9 @@ import MaxQSub.General.Assembly
 import MaxQSub.General.Average
 import MaxQSub.General.Cited
 import MaxQSub.General.Seven
-import MaxQSub.General.FiniteExclusion
+import MaxQSub.General.Finite
+import MaxQSub.General.Graph
+import MaxQSub.General.Spectral
 import MaxQSub.General.LevelSix
 import MaxQSub.Main
 
@@ -26,8 +28,13 @@ theorem comparison_of_isFirstDifference (hN : 6 ≤ N) {k : ℕ} (hk : 7 ≤ k) 
 
 theorem exists_spectralState_six (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
     {k : ℕ} (hk : 7 ≤ k) {z : Word 6 → ℂ} (hz : M.IsFirstDifference k z) :
-    ∃ x : ℝ, 237 / 50 ≤ x ∧ x < 6 ∧ Nonempty (M.SpectralState x) := by
-  sorry
+    ∃ x : ℝ, 23 / 5 ≤ x ∧ x < 6 ∧ Nonempty (M.SpectralState x) := by
+  obtain ⟨φ⟩ := M.woronowicz_1987_theorem_4_2_haarState hΔ hS
+  rcases φ.trichotomy (x₀ := 23 / 5) (by norm_num) (by norm_num) with hx | ⟨x₁, -, hx₁, hm⟩ | hε
+  · exact_mod_cast hx
+  · refine absurd (fun r => ?_) (M.not_moments_le_six hΔ hS hk hz hx₁)
+    simpa [φ.moment_eq] using hm r
+  · exact absurd hε (M.not_counit_bounded hΔ hS hk hz φ)
 
 theorem not_isFirstDifference_seven_seven (M : MagicUnitary 7 A) (hS : M.ContainsSym)
     (z : Word 7 → ℂ) : ¬ M.IsFirstDifference 7 z := fun hz => by
@@ -81,8 +88,12 @@ theorem not_isFirstDifference (hN : 6 ≤ N) (hΔ : M.HasCoproduct) (hS : M.Cont
   intro hz
   obtain rfl | rfl | hN : N = 6 ∨ N = 7 ∨ 8 ≤ N := by omega
   · obtain ⟨x, hx, hx', ⟨φ⟩⟩ := M.exists_spectralState_six hΔ hS hk hz
-    have := M.comparison_of_isFirstDifference le_rfl hk hz φ (φ.hasListBound_upper (by omega))
-    exact not_comparison_six hx hx' hk (by exact_mod_cast this)
+    rcases Nat.lt_or_ge k 12 with hk' | hk'
+    · have := M.comparison_of_isFirstDifference le_rfl hk hz φ
+        (φ.hasListBound_exact (by norm_num) (by linarith))
+      exact not_comparison_six_exact hx hx' hk (by omega) (by exact_mod_cast this)
+    · have := M.comparison_of_isFirstDifference le_rfl hk hz φ (φ.hasListBound_upper (by norm_num))
+      exact not_comparison_six hx hx' hk' (by exact_mod_cast this)
   · exact M.not_isFirstDifference_seven hS hk z hz
   · exact M.not_isFirstDifference_of_eight_le hN hS hk z hz
 

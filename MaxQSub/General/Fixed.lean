@@ -59,18 +59,21 @@ theorem exists_star (f : Poly N) :
     obtain ⟨g', hg, hg'⟩ := hg
     exact ⟨f' + g', by simp [hf, hg], fun σ => by simp [← hf', ← hg']⟩
 
-theorem exists_point (hS : M.ContainsSym) (σ : Equiv.Perm (Fin N)) :
-    ∃ φ : A →ₗ[ℂ] ℂ, ∀ f, φ (M.eval f) = (perm σ).eval f := by
+theorem exists_extend_eval (p : Poly N →ₗ[ℂ] ℂ)
+    (hp : ∀ f, M.eval f = 0 → p f = 0) : ∃ ω : A →ₗ[ℂ] ℂ, ∀ f, ω (M.eval f) = p f := by
   let e : Poly N →ₗ[ℂ] A := M.eval.toLinearMap
-  let p : Poly N →ₗ[ℂ] ℂ := (perm σ).eval.toLinearMap
-  obtain ⟨φ, hφ⟩ := LinearMap.exists_extend
-    (((LinearMap.ker e).liftQ p fun f hf => hS f hf σ) ∘ₗ e.quotKerEquivRange.symm.toLinearMap)
-  refine ⟨φ, fun f => ?_⟩
-  have := LinearMap.congr_fun hφ ⟨e f, LinearMap.mem_range_self e f⟩
+  obtain ⟨ω, hω⟩ := LinearMap.exists_extend
+    (((LinearMap.ker e).liftQ p hp) ∘ₗ e.quotKerEquivRange.symm.toLinearMap)
+  refine ⟨ω, fun f => ?_⟩
+  have := LinearMap.congr_fun hω ⟨e f, LinearMap.mem_range_self e f⟩
   have hf : e.quotKerEquivRange.symm ⟨e f, LinearMap.mem_range_self e f⟩ =
       Submodule.Quotient.mk f := e.quotKerEquivRange.symm_apply_eq.2 rfl
   rw [LinearMap.comp_apply, LinearMap.comp_apply, LinearEquiv.coe_coe, hf] at this
   exact this
+
+theorem exists_point (hS : M.ContainsSym) (σ : Equiv.Perm (Fin N)) :
+    ∃ φ : A →ₗ[ℂ] ℂ, ∀ f, φ (M.eval f) = (perm σ).eval f :=
+  M.exists_extend_eval (perm σ).eval.toLinearMap fun f hf => hS f hf σ
 
 theorem character_swap {i j : Fin N} (hij : i ≠ j) :
     (perm (Equiv.swap i j)).character = (N : ℂ) - 2 := by

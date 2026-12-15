@@ -1,5 +1,7 @@
-import MaxQSub.General.Fixed
+import MaxQSub.General.Closure
 import Mathlib.Algebra.BigOperators.Finprod
+import Mathlib.Combinatorics.Enumerative.Catalan.Basic
+import Mathlib.LinearAlgebra.Trace
 
 namespace MaxQSub.General
 
@@ -60,7 +62,24 @@ theorem woronowicz_1988_banicaCollins_2007_tannakaKrein (hΔ : M.HasCoproduct) (
 theorem jones_2021_bigelowPenneys_2014_principalGraph (hN : 5 ≤ N) (hΔ : M.HasCoproduct)
     (hS : M.ContainsSym) : ∃ Γ : RootedGraph,
       (∀ r, Module.finrank ℂ (M.fixedSpace r) = Γ.walks (2 * r) Γ.root Γ.root) ∧
+      (∃ μ : Γ.V → ℝ, (∀ v, 0 < μ v) ∧ ∀ v, ∑ᶠ w, (Γ.edges v w : ℝ) * μ w = √N * μ v) ∧
       (Infinite Γ.V → ∀ d, ¬ Γ.IsPath (d + 1) → ¬ (Γ.IsStable d ∧ Γ.IsStable (d + 1))) := by
+  sorry
+
+theorem banicaCollins_2007_proposition_4_1_catalan (hN : 4 ≤ N) (k : ℕ) :
+    Module.finrank ℂ (noncrossingSpace N k) = catalan k := by
+  sorry
+
+theorem neshveyevTuset_2013_theorem_1_4_3_finite (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
+    (φ : M.HaarState) {C : ℝ}
+    (hC : ∀ f, ‖(perm 1).eval f‖ ^ 2 ≤ C * (φ.h (star (M.eval f) * M.eval f)).re) :
+    FiniteDimensional ℂ M.eval.range := by
+  sorry
+
+theorem vanDaele_1997_theorem_2_2_regularTrace (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
+    (φ : M.HaarState) [FiniteDimensional ℂ M.eval.range] (a : M.eval.range) :
+    (Module.finrank ℂ M.eval.range : ℂ) * φ.h a =
+      LinearMap.trace ℂ M.eval.range (LinearMap.mulLeft ℂ a) := by
   sorry
 
 end MagicUnitary
