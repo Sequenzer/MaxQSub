@@ -535,85 +535,11 @@ theorem false_of_chain (u : ℕ → V) {D : ℕ} (hD : 6 ≤ D) (hu : ∀ j, 1 �
 
 end RatioTree
 
-
 namespace RootedGraph
 
 open scoped Classical
 
-variable (Γ : RootedGraph)
-
-noncomputable def nbr (v : Γ.V) : Finset Γ.V := (Γ.locallyFinite v).toFinset
-
-noncomputable def reach : ℕ → Γ.V → Finset Γ.V
-  | 0, v => {v}
-  | r + 1, v => (Γ.nbr v).biUnion (reach r)
-
-variable {Γ}
-
-theorem mem_nbr {v w : Γ.V} : w ∈ Γ.nbr v ↔ Γ.edges v w ≠ 0 := Set.Finite.mem_toFinset _
-
-theorem walks_succ (r : ℕ) (v w : Γ.V) :
-    Γ.walks (r + 1) v w = ∑ t ∈ Γ.nbr v, Γ.edges v t * Γ.walks r t w := by
-  rw [walks, finsum_eq_sum_of_support_subset]
-  intro t ht
-  exact mem_nbr.2 (left_ne_zero_of_mul (Function.mem_support.1 ht))
-
-theorem walks_zero (v w : Γ.V) : Γ.walks 0 v w = if v = w then 1 else 0 := by
-  rw [walks]
-
-theorem walks_eq_zero {r : ℕ} {v w : Γ.V} (hw : w ∉ Γ.reach r v) : Γ.walks r v w = 0 := by
-  induction r generalizing v with
-  | zero =>
-    rw [walks_zero, ite_eq_right_iff]
-    rintro rfl
-    exact absurd (Finset.mem_singleton_self _) hw
-  | succ r ih =>
-    rw [walks_succ]
-    refine Finset.sum_eq_zero fun t ht => ?_
-    rw [ih fun h => hw (Finset.mem_biUnion.2 ⟨t, ht, h⟩), mul_zero]
-
-theorem mem_reach {r : ℕ} {v w : Γ.V} (hw : Γ.walks r v w ≠ 0) : w ∈ Γ.reach r v := by
-  by_contra h
-  exact hw (walks_eq_zero h)
-
-theorem walks_one (v w : Γ.V) : Γ.walks 1 v w = Γ.edges v w := by
-  rw [walks_succ]
-  simp only [walks_zero, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq']
-  split_ifs with h
-  · rfl
-  · exact (not_not.1 (mt mem_nbr.2 h)).symm
-
-theorem walks_add (a b : ℕ) (u w : Γ.V) :
-    Γ.walks (a + b) u w = ∑ t ∈ Γ.reach a u, Γ.walks a u t * Γ.walks b t w := by
-  induction a generalizing u with
-  | zero => simp [reach, walks_zero]
-  | succ a ih =>
-    rw [show a + 1 + b = a + b + 1 by omega, walks_succ]
-    simp_rw [ih, Finset.mul_sum, walks_succ, Finset.sum_mul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun s hs => ?_
-    refine (Finset.sum_subset (fun t ht => Finset.mem_biUnion.2 ⟨s, hs, ht⟩) fun t _ ht => ?_).trans ?_
-    · rw [walks_eq_zero ht, zero_mul, mul_zero]
-    · exact Finset.sum_congr rfl fun t _ => by ring
-
-theorem walks_symm (r : ℕ) (v w : Γ.V) : Γ.walks r v w = Γ.walks r w v := by
-  induction r generalizing v w with
-  | zero => simp [walks_zero, eq_comm]
-  | succ r ih =>
-    rw [walks_succ, walks_add r 1]
-    have h1 := Finset.sum_subset (Finset.subset_union_left (s₂ := Γ.reach r w))
-      (f := fun t => Γ.edges v t * Γ.walks r t w)
-      fun t _ ht => by rw [not_not.1 (mt mem_nbr.2 ht), zero_mul]
-    have h2 := Finset.sum_subset (Finset.subset_union_right (s₁ := Γ.nbr v))
-      (f := fun t => Γ.walks r w t * Γ.walks 1 t v) fun t _ ht => by rw [walks_eq_zero ht, zero_mul]
-    rw [h1, h2]
-    refine Finset.sum_congr rfl fun t _ => ?_
-    rw [ih, walks_one, Γ.edges_symm, mul_comm]
-
-theorem walks_succ_last (r : ℕ) (u w : Γ.V) :
-    Γ.walks (r + 1) u w = ∑ t ∈ Γ.nbr w, Γ.walks r u t * Γ.edges t w := by
-  rw [walks_symm, walks_succ]
-  exact Finset.sum_congr rfl fun t _ => by rw [walks_symm, Γ.edges_symm, mul_comm]
+variable {Γ : RootedGraph}
 
 theorem walks_two_mul (r : ℕ) (u : Γ.V) :
     Γ.walks (2 * r) u u = ∑ t ∈ Γ.reach r u, Γ.walks r u t ^ 2 := by
@@ -1368,7 +1294,7 @@ theorem not_moments_le_six (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M
     (hx₁ : x₁ < 23 / 5) : ¬ ∀ r, (Module.finrank ℂ (M.fixedSpace r) : ℝ) ≤ x₁ ^ r := by
   intro hmom
   obtain ⟨Γ, hwalk, ⟨μ, hμ, hμA⟩, hinst⟩ :=
-    jones_2021_bigelowPenneys_2014_principalGraph (M := M) (by norm_num) hΔ hS
+    M.jones_2021_principalGraph (by norm_num) (M.bigelowPenneys_2014_stability (by norm_num) hΔ hS)
   have hm : ∀ r, (Γ.walks (2 * r) Γ.root Γ.root : ℝ) ≤ x₁ ^ r := fun r => by
     have := hmom r
     rwa [hwalk r] at this

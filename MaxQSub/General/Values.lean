@@ -76,18 +76,6 @@ end Cuts
 
 section Transfer
 
-theorem sum_coeff_mul_star_coeff {j : ℕ} {I I' : Word N} (hI : I.length = j)
-    (hI' : I'.length = j) :
-    ∑ L ∈ words N j, M.coeff L I * star (M.coeff L I') = if I = I' then 1 else 0 := by
-  have := sum_star_coeff_mul_coeff (M := M) (I := I.reverse) (I' := I'.reverse) (j := j)
-    (by simpa using hI) (by simpa using hI')
-  rw [← sum_words_reverse] at this
-  simp only [List.reverse_inj] at this
-  rw [← this]
-  refine Finset.sum_congr rfl fun L hL => ?_
-  rw [mem_words] at hL
-  rw [← star_coeff _ (hL.trans hI.symm), ← star_coeff _ (hL.trans hI'.symm), star_star]
-
 theorem coeff_self_mul {P Q : Word N} (hP : P.length < 2) (h : P.length = Q.length) :
     M.coeff P P * M.coeff P Q = (if P = Q then M.coeff P P else 0) ∧
       M.coeff P Q * M.coeff P P = if P = Q then M.coeff P P else 0 := by

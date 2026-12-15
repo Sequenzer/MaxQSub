@@ -34,7 +34,7 @@ theorem exists_spectralState_six (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (
   · exact_mod_cast hx
   · refine absurd (fun r => ?_) (M.not_moments_le_six hΔ hS hk hz hx₁)
     simpa [φ.moment_eq] using hm r
-  · exact absurd hε (M.not_counit_bounded hΔ hS hk hz φ)
+  · exact absurd hε (M.not_counit_bounded hk hz φ)
 
 theorem not_isFirstDifference_seven_seven (M : MagicUnitary 7 A) (hS : M.ContainsSym)
     (z : Word 7 → ℂ) : ¬ M.IsFirstDifference 7 z := fun hz => by

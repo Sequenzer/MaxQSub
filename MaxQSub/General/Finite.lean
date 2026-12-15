@@ -1,4 +1,5 @@
 import MaxQSub.General.Spectral
+import MaxQSub.General.Cited
 import MaxQSub.General.FiniteExclusion
 import Mathlib.RingTheory.MvPolynomial.Symmetric.NewtonIdentities
 import Mathlib.RingTheory.Polynomial.Vieta
@@ -135,7 +136,7 @@ theorem exists_int_of_mem_powerSpan {a b : A} (ha : a ∈ M.powerSpan) (hb : b �
     obtain ⟨q, hq⟩ := hx
     exact ⟨c * q, by rw [smul_mul_assoc, map_zsmul, hq]; push_cast; ring⟩
 
-theorem one_le_norm_of_mem_powerSpan {a : A} (ha : a ∈ M.powerSpan) (h0 : a ≠ 0) :
+theorem one_le_norm_of_mem_powerSpan (hφ : φ.IsFaithful) {a : A} (ha : a ∈ M.powerSpan) (h0 : a ≠ 0) :
     1 ≤ ‖φ.h (star a * a)‖ := by
   obtain ⟨q, hq⟩ := φ.exists_int_of_mem_powerSpan ha ha
   have hq0 : q ≠ 0 := by
@@ -143,7 +144,7 @@ theorem one_le_norm_of_mem_powerSpan {a : A} (ha : a ∈ M.powerSpan) (h0 : a �
     obtain ⟨f, hf⟩ := M.mem_range_of_mem_powerSpan ha
     change M.eval f = a at hf
     subst hf
-    exact h0 (φ.faithful f (by rw [star_of_mem_powerSpan ha]; exact_mod_cast hq))
+    exact h0 (hφ f (by rw [star_of_mem_powerSpan ha]; exact_mod_cast hq))
   rw [star_of_mem_powerSpan ha, hq, Complex.norm_intCast]
   exact_mod_cast Int.one_le_abs hq0
 
@@ -191,13 +192,14 @@ theorem HaarState.exists_bound (φ : M.HaarState) :
       gcongr
       linarith
 
-theorem HaarState.discreteTopology (φ : M.HaarState) : DiscreteTopology M.powerLattice := by
+theorem HaarState.discreteTopology (φ : M.HaarState) (hφ : φ.IsFaithful) :
+    DiscreteTopology M.powerLattice := by
   obtain ⟨K, hK, hbound⟩ := φ.exists_bound
   refine DiscreteTopology.of_forall_le_norm (r := min 1 K⁻¹) (by positivity) fun x hx => ?_
   have hxA := mem_powerSpan_of_mem_powerLattice x.2
   have ha0 : ((x : M.rangeSpace) : A) ≠ 0 := fun h => hx (Subtype.ext (Subtype.ext h))
   have hmem := M.mem_range_of_mem_powerSpan hxA
-  have h1 := φ.one_le_norm_of_mem_powerSpan hxA ha0
+  have h1 := φ.one_le_norm_of_mem_powerSpan hφ hxA ha0
   have h2 := hbound (star ((x : M.rangeSpace) : A) * ((x : M.rangeSpace) : A))
     (mul_mem (by rwa [star_of_mem_powerSpan hxA]) hmem)
   rw [CStarRing.norm_star_mul_self] at h2
@@ -208,8 +210,9 @@ theorem HaarState.discreteTopology (φ : M.HaarState) : DiscreteTopology M.power
     rw [inv_le_iff_one_le_mul₀ hK]
     nlinarith [norm_nonneg ((x : M.rangeSpace) : A)]
 
-theorem HaarState.isIntegral_character (φ : M.HaarState) : IsIntegral ℤ M.character := by
-  have := φ.discreteTopology
+theorem HaarState.isIntegral_character (φ : M.HaarState) (hφ : φ.IsFaithful) :
+    IsIntegral ℤ M.character := by
+  have := φ.discreteTopology hφ
   have hfg : (Subalgebra.toSubmodule (Algebra.adjoin ℤ {M.character})).FG := by
     rw [adjoin_toSubmodule, ← map_powerLattice]
     exact (Module.Finite.iff_fg.1 inferInstance).map _
@@ -266,7 +269,7 @@ theorem rangeVec_mul (p : Poly N) (a : M.eval.range) :
   rw [φ.op_vec]
   exact φ.vec_congr (by rw [eval_pre, map_mul, eval_pre]; rfl)
 
-theorem rangeVec_injective : Function.Injective φ.rangeVec := by
+theorem rangeVec_injective (hφ : φ.IsFaithful) : Function.Injective φ.rangeVec := by
   rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
   intro a ha
   have hre : (φ.h (star (M.eval (pre a)) * M.eval (pre a))).re = 0 := by
@@ -274,7 +277,7 @@ theorem rangeVec_injective : Function.Injective φ.rangeVec := by
     simp
   have h0 : φ.h (star (M.eval (pre a)) * M.eval (pre a)) = 0 :=
     Complex.ext hre (Complex.le_def.1 (φ.nonneg (pre a))).2.symm
-  exact Subtype.ext ((eval_pre a).symm.trans (φ.faithful _ h0))
+  exact Subtype.ext ((eval_pre a).symm.trans (hφ _ h0))
 
 theorem rangeVec_surjective [FiniteDimensional ℂ M.eval.range] :
     Function.Surjective φ.rangeVec := by
@@ -287,16 +290,16 @@ theorem rangeVec_surjective [FiniteDimensional ℂ M.eval.range] :
 
 variable [FiniteDimensional ℂ M.eval.range]
 
-noncomputable def rangeEquiv : M.eval.range ≃ₗ[ℂ] φ.L2 :=
-  LinearEquiv.ofBijective φ.rangeVec ⟨φ.rangeVec_injective, φ.rangeVec_surjective⟩
+noncomputable def rangeEquiv (hφ : φ.IsFaithful) : M.eval.range ≃ₗ[ℂ] φ.L2 :=
+  LinearEquiv.ofBijective φ.rangeVec ⟨φ.rangeVec_injective hφ, φ.rangeVec_surjective⟩
 
-theorem trace_mulLeft (p : Poly N) :
+theorem trace_mulLeft (hφ : φ.IsFaithful) (p : Poly N) :
     LinearMap.trace ℂ M.eval.range (LinearMap.mulLeft ℂ ⟨M.eval p, M.eval.mem_range_self p⟩) =
       LinearMap.trace ℂ φ.L2 (φ.op p) := by
-  rw [← LinearMap.trace_conj' _ φ.rangeEquiv]
+  rw [← LinearMap.trace_conj' _ (φ.rangeEquiv hφ)]
   congr 1
   ext y
-  obtain ⟨a, rfl⟩ := φ.rangeEquiv.surjective y
+  obtain ⟨a, rfl⟩ := (φ.rangeEquiv hφ).surjective y
   simp only [LinearEquiv.conj_apply, rangeEquiv, LinearMap.comp_apply, LinearEquiv.coe_coe,
     LinearEquiv.symm_apply_apply, LinearMap.mulLeft_apply,
     ContinuousLinearMap.coe_coe]
@@ -304,13 +307,14 @@ theorem trace_mulLeft (p : Poly N) :
 
 end HaarState
 
-theorem not_counit_bounded (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
-    {k : ℕ} (hk : 7 ≤ k) {z : Word 6 → ℂ} (hz : M.IsFirstDifference k z) (φ : M.HaarState) :
+theorem not_counit_bounded (M : MagicUnitary 6 A) {k : ℕ} (hk : 7 ≤ k) {z : Word 6 → ℂ}
+    (hz : M.IsFirstDifference k z) (φ : M.HaarState) :
     ¬ ∃ C, ∀ f, ‖(perm 1).eval f‖ ^ 2 ≤ C * (φ.h (star (M.eval f) * M.eval f)).re := by
   rintro ⟨C, hC⟩
-  have := neshveyevTuset_2013_theorem_1_4_3_finite M hΔ hS φ hC
-  have : FiniteDimensional ℂ φ.L2 := φ.rangeEquiv.finiteDimensional
-  have hd : Module.finrank ℂ M.eval.range = Module.finrank ℂ φ.L2 := φ.rangeEquiv.finrank_eq
+  have := neshveyevTuset_2013_theorem_1_4_3_finite φ hC
+  have hφ := woronowicz_1987_haarState_faithful φ
+  have : FiniteDimensional ℂ φ.L2 := (φ.rangeEquiv hφ).finiteDimensional
+  have hd : Module.finrank ℂ M.eval.range = Module.finrank ℂ φ.L2 := (φ.rangeEquiv hφ).finrank_eq
   have hT := (ContinuousLinearMap.nonneg_iff_isPositive.1 φ.charOp_nonneg).toLinearMap
   obtain ⟨d, hdd⟩ : ∃ d, Module.finrank ℂ φ.L2 = d := ⟨_, rfl⟩
   have heigen : ∀ i, φ.charOp (hT.isSymmetric.eigenvectorBasis hdd i) =
@@ -322,7 +326,7 @@ theorem not_counit_bounded (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M
   rw [hdd] at hd
   have hpow : ∀ r, ∑ i, s i ^ r = d * Module.finrank ℂ (M.fixedSpace r) := by
     intro r
-    have hvd := vanDaele_1997_theorem_2_2_regularTrace M hΔ hS φ
+    have hvd := vanDaele_1997_theorem_2_2_regularTrace φ
       ⟨M.eval ((∑ a, FreeAlgebra.ι ℂ (a, a)) ^ r), M.eval.mem_range_self _⟩
     have hop : φ.op ((∑ a, FreeAlgebra.ι ℂ (a, a)) ^ r) = φ.charOp ^ r := map_pow φ.op _ r
     have htr : LinearMap.trace ℂ φ.L2 (φ.charOp ^ r : φ.L2 →L[ℂ] φ.L2) = ∑ i, (s i : ℂ) ^ r := by
@@ -331,12 +335,12 @@ theorem not_counit_bounded (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (hS : M
       rw [ContinuousLinearMap.coe_coe, pow_apply_of_eigen (heigen i), inner_smul_right,
         inner_self_eq_norm_sq_to_K, b.orthonormal.1 i]
       simp
-    rw [φ.trace_mulLeft, hop, htr, hd] at hvd
+    rw [φ.trace_mulLeft hφ, hop, htr, hd] at hvd
     change (d : ℂ) * φ.h (M.eval _) = _ at hvd
     rw [map_pow, M.eval_character, φ.moment_eq] at hvd
     exact_mod_cast hvd.symm
   have hint : ∀ i, IsIntegral ℤ (s i) := by
-    obtain ⟨P, hPm, hP0⟩ := φ.isIntegral_character
+    obtain ⟨P, hPm, hP0⟩ := φ.isIntegral_character hφ
     rw [← aeval_def] at hP0
     have h1 := Polynomial.aeval_algHom_apply (M.eval.restrictScalars ℤ) (∑ a, FreeAlgebra.ι ℂ (a, a)) P
     have h2 := Polynomial.aeval_algHom_apply (φ.op.restrictScalars ℤ) (∑ a, FreeAlgebra.ι ℂ (a, a)) P
