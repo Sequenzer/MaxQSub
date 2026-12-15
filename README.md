@@ -23,14 +23,14 @@ $$
 
 ## Composition
 
-The proof of `MaxQSub.General.maximal` has about $19.500$ lines.
+The proof of `MaxQSub.General.maximal` has about **19.500** lines.
 
 | Part | Lines | Share |
 |---|---:|---:|
 | Statement and definitions | 178 | 1 % |
-| *Classical theory*: Haar state, Tannaka–Krein, Catalan dimensions, principal graph, Bigelow–Penneys, Popa, Temperley–Lieb | 7 512 | 38 % |
-| Previous work from McCarthy, arXiv 2603.21759 Thm 7.10 | 2 014 | 10 % |
-| New argument of hexagon:2612.01561 | 9 840 | 50 % |
+| *Classical theory*: Haar state, Tannaka–Krein, Catalan dimensions, principal graph, Bigelow–Penneys, Popa, Temperley–Lieb | 7512 | 38 % |
+| Previous work from McCarthy, arXiv 2603.21759 Thm 7.10 | 2014 | 10 % |
+| New argument of hexagon:2612.01561 | 9840 | 50 % |
 
 ## Checking
 
