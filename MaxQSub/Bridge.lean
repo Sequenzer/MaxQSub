@@ -1,11 +1,24 @@
 import MaxQSub.Obstruction
-import MaxQSub.Groebner
+import MaxQSub.Main
 import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.RingTheory.TensorProduct.Maps
 
 namespace MaxQSub
 
 open scoped TensorProduct
+
+abbrev U (i j : Fin 6) : Poly := FreeAlgebra.ι ℂ (i, j)
+
+noncomputable def act (σ τ : Equiv.Perm (Fin 6)) : Poly →ₐ[ℂ] Poly :=
+  FreeAlgebra.lift ℂ fun x => U (σ x.1) (τ x.2)
+
+theorem MagicUnitary.eval_U {B : Type*} [CStarAlgebra B] (M : MagicUnitary B) (i j : Fin 6) :
+    M.eval (U i j) = M.u i j :=
+  FreeAlgebra.lift_ι_apply _ _
+
+@[simp] theorem act_U (σ τ : Equiv.Perm (Fin 6)) (i j : Fin 6) :
+    act σ τ (U i j) = U (σ i) (τ j) :=
+  FreeAlgebra.lift_ι_apply _ _
 
 def monoPoly (l : List (Fin 6 × Fin 6)) : Poly := (l.map fun x => U x.1 x.2).prod
 
@@ -194,17 +207,6 @@ theorem mono_three_dichotomy (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
   · obtain rfl : c = k := by_contra fun h => hxz (iff_of_false hae h)
     exact M.isClassical_of_commute hM hab hcj (M.deg3_commute hM hae hbe hcj hm)
 
-theorem exists_commute_of_not_full (hΔ : M.HasCoproduct) (hS : M.ContainsSym)
-    (hF : ¬ M.IsFull) : ∃ a b c j, a ≠ b ∧ c ≠ j ∧ M.u a c * M.u b j = M.u b j * M.u a c := by
-  sorry
-
 end MagicUnitary
-
-theorem maximal_of_bridge (B : Type) [CStarAlgebra B] (M : MagicUnitary B)
-    (hΔ : M.HasCoproduct) (hS : M.ContainsSym) : M.IsClassical ∨ M.IsFull := by
-  by_cases hF : M.IsFull
-  · exact Or.inr hF
-  obtain ⟨a, b, c, j, hab, hcj, h⟩ := M.exists_commute_of_not_full hΔ hS hF
-  exact Or.inl (M.isClassical_of_commute (M.symmetric_of_intermediate hΔ hS) hab hcj h)
 
 end MaxQSub

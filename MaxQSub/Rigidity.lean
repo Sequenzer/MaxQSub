@@ -366,8 +366,8 @@ include hδ hk
 
 theorem deriv_ip (i j : Fin 6) :
     δ (U i j) * (chi 1 (U i j) + chi g (U i j) - 1) = 0 := by
-  have h := hk _ (M.eval_eq_zero_of_mem_I6 (mem_I6 (IsRelation.ip i j)))
-  rw [ip, map_sub, hδ] at h
+  have h := hk (U i j * U i j - U i j) (by simp [M.eval_U, M.idem])
+  rw [map_sub, hδ] at h
   linear_combination h
 
 theorem deriv_zero {i j : Fin 6} (hji : j ≠ i) (hgj : g j ≠ i) : δ (U i j) = 0 := by
@@ -377,16 +377,16 @@ theorem deriv_fix {i : Fin 6} (hgi : g i = i) : δ (U i i) = 0 := by
   simpa [chi_U, hgi] using deriv_ip hδ hk i i
 
 theorem deriv_off {j : Fin 6} (hj : g j ≠ j) : δ (U (g j) j) = -δ (U j j) := by
-  have h := hk _ (M.eval_eq_zero_of_mem_I6 (mem_I6 (IsRelation.cs j)))
-  rw [cs, map_sub, map_sum, hδ.map_one (chi_one 1) (chi_one g), sub_zero,
+  have h := hk (∑ i, U i j - 1) (by simp [M.eval_U, M.col])
+  rw [map_sub, map_sum, hδ.map_one (chi_one 1) (chi_one g), sub_zero,
     Finset.sum_eq_add j (g j) (Ne.symm hj) (fun c _ hc => deriv_zero hδ hk (Ne.symm hc.1) ?_)
       (by simp) (by simp)] at h
   · linear_combination h
   · intro h'; exact hc.2 h'.symm
 
 theorem deriv_cycle {j : Fin 6} (hj : g j ≠ j) : δ (U (g j) (g j)) = δ (U j j) := by
-  have h := hk _ (M.eval_eq_zero_of_mem_I6 (mem_I6 (IsRelation.rs (g j))))
-  rw [rs, map_sub, map_sum, hδ.map_one (chi_one 1) (chi_one g), sub_zero,
+  have h := hk (∑ c, U (g j) c - 1) (by simp [M.eval_U, M.row])
+  rw [map_sub, map_sum, hδ.map_one (chi_one 1) (chi_one g), sub_zero,
     Finset.sum_eq_add (g j) j hj (fun c _ hc => deriv_zero hδ hk hc.1 ?_) (by simp) (by simp)] at h
   · linear_combination h - deriv_off hδ hk hj
   · intro h'; exact hc.2 (g.injective h')

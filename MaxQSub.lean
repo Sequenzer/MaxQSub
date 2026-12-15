@@ -3,7 +3,6 @@ import MaxQSub.Obstruction
 import MaxQSub.Main
 import MaxQSub.Model
 import MaxQSub.Bridge
-import MaxQSub.Groebner
 import MaxQSub.BlockModel
 import MaxQSub.Positivity
 import MaxQSub.Rigidity
