@@ -1,4 +1,5 @@
 import MaxQSub.Magic
+import MaxQSub.General.Maximal
 import Mathlib.Algebra.FreeAlgebra
 import Mathlib.RingTheory.TensorProduct.Basic
 
@@ -30,7 +31,8 @@ def IsFull : Prop :=
 end MagicUnitary
 
 theorem maximal (B : Type) [CStarAlgebra B] (M : MagicUnitary B) (hΔ : M.HasCoproduct)
-    (hS : M.ContainsSym) : M.IsClassical ∨ M.IsFull := by
-  sorry
+    (hS : M.ContainsSym) : M.IsClassical ∨ M.IsFull :=
+  (General.maximal (N := 6) le_rfl ⟨M.u, M.proj, M.row, M.col⟩ hΔ hS).imp id
+    fun h f hf B' _ M' => h f hf B' ⟨M'.u, M'.proj, M'.row, M'.col⟩
 
 end MaxQSub

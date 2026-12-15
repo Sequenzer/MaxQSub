@@ -6,7 +6,6 @@ import MaxQSub.General.Finite
 import MaxQSub.General.Graph
 import MaxQSub.General.Spectral
 import MaxQSub.General.LevelSix
-import MaxQSub.Main
 
 namespace MaxQSub.General
 
@@ -32,7 +31,7 @@ theorem exists_spectralState_six (M : MagicUnitary 6 A) (hΔ : M.HasCoproduct) (
   obtain ⟨φ⟩ := M.woronowicz_1987_theorem_4_2_haarState hΔ hS
   rcases φ.trichotomy (x₀ := 23 / 5) (by norm_num) (by norm_num) with hx | ⟨x₁, -, hx₁, hm⟩ | hε
   · exact_mod_cast hx
-  · refine absurd (fun r => ?_) (M.not_moments_le_six hΔ hS hk hz hx₁)
+  · refine absurd (fun r => ?_) (M.not_moments_le_six hk hz hx₁)
     simpa [φ.moment_eq] using hm r
   · exact absurd hε (M.not_counit_bounded hk hz φ)
 
@@ -116,15 +115,5 @@ theorem maximal (hN : 6 ≤ N) (M : MagicUnitary N A) (hΔ : M.HasCoproduct) (hS
     exact hC (MagicUnitary.isClassical_of_fixed_not_free hN hS (by omega) hz hfree)
   · by_contra h
     exact Nat.find_min hex hj ⟨y, hy, h⟩
-
-def ofSix {B : Type*} [CStarAlgebra B] (M : MaxQSub.MagicUnitary B) : MagicUnitary 6 B :=
-  ⟨M.u, M.proj, M.row, M.col⟩
-
-def toSix {B : Type*} [CStarAlgebra B] (M : MagicUnitary 6 B) : MaxQSub.MagicUnitary B :=
-  ⟨M.u, M.proj, M.row, M.col⟩
-
-theorem maximal_six (B : Type) [CStarAlgebra B] (M : MaxQSub.MagicUnitary B)
-    (hΔ : M.HasCoproduct) (hS : M.ContainsSym) : M.IsClassical ∨ M.IsFull :=
-  (maximal le_rfl (ofSix M) hΔ hS).imp id fun h f hf B' _ M' => h f hf B' (ofSix M')
 
 end MaxQSub.General

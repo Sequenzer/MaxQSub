@@ -4,15 +4,6 @@ namespace MaxQSub
 
 open Finset
 
-theorem sum_sum_star_mul_self_eq_zero {A ι κ : Type*} [CStarAlgebra A] [Fintype ι] [Fintype κ]
-    (x : ι → κ → A) (h : ∑ i, ∑ j, star (x i j) * x i j = 0) (i : ι) (j : κ) : x i j = 0 := by
-  let _ := CStarAlgebra.spectralOrder A
-  have _ := CStarAlgebra.spectralOrderedRing A
-  have hrow := (Finset.sum_eq_zero_iff_of_nonneg fun k _ =>
-    Finset.sum_nonneg fun l _ => star_mul_self_nonneg (x k l)).1 h i (Finset.mem_univ i)
-  exact star_mul_self_eq_zero.1 ((Finset.sum_eq_zero_iff_of_nonneg fun l _ =>
-    star_mul_self_nonneg (x i l)).1 hrow j (Finset.mem_univ j))
-
 abbrev Letter := Fin 6 × Fin 6
 
 noncomputable def Spoly : Poly :=

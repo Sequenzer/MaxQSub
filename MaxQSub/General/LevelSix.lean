@@ -1,5 +1,4 @@
 import MaxQSub.General.Glue
-import MaxQSub.Positivity
 
 namespace MaxQSub.General
 

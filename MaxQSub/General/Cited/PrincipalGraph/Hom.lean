@@ -464,65 +464,556 @@ theorem zigzag_two {ℓ : Level} (hℓ : ℓ.1 = true → 0 < ℓ.2) :
   · obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by have := hℓ rfl; simp at this; omega⟩
     exact zigzag_odd_even m
 
+theorem level_fst (r : ℕ) : (level r).1 = decide (r % 2 = 1) := by
+  induction r with
+  | zero => rfl
+  | succ r ih =>
+    rw [show level (r + 1) = (level r).next from rfl, next_fst_ne, ih]
+    rcases Nat.mod_two_eq_zero_or_one r with h | h <;> simp [h, Nat.succ_mod_two_eq_one_iff]
+
+theorem level_fst_eq_iff {a b : ℕ} : (level a).1 = (level b).1 ↔ a % 2 = b % 2 := by
+  rw [level_fst, level_fst]
+  rcases Nat.mod_two_eq_zero_or_one a with h | h <;>
+    rcases Nat.mod_two_eq_zero_or_one b with h' | h' <;> simp [h, h']
+
+theorem level_valid (r : ℕ) : (level r).1 = true → 0 < (level r).2 := by
+  obtain ⟨k, rfl | rfl⟩ := Nat.even_or_odd' r
+  · simp [level_two_mul]
+  · simp [level_two_mul_add_one]
+
+theorem sum_cons {E : Type*} [AddCommMonoid E] {k : ℕ} (f : (Fin (k + 1) → Fin N) → E) :
+    ∑ j, f j = ∑ a : Fin N, ∑ j : Fin k → Fin N, f (Fin.cons a j) := by
+  rw [← (Fin.consEquiv fun _ => Fin N).sum_comp, Fintype.sum_prod_type]
+  rfl
+
+def consMat {a b : ℕ} (T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    Matrix (Fin (b + 1) → Fin N) (Fin (a + 1) → Fin N) ℂ :=
+  Matrix.of fun g h => if g 0 = h 0 then T (Fin.tail g) (Fin.tail h) else 0
+
+theorem consMat_cons {a b : ℕ} (T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) (c d : Fin N)
+    (g : Fin b → Fin N) (h : Fin a → Fin N) :
+    consMat T (Fin.cons c g) (Fin.cons d h) = if c = d then T g h else 0 := by
+  simp [consMat]
+
+theorem consMat_mul {a b c : ℕ} (T : Matrix (Fin c → Fin N) (Fin b → Fin N) ℂ)
+    (S : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    consMat (T * S) = consMat T * consMat S := by
+  ext g h
+  rw [← Fin.cons_self_tail g, ← Fin.cons_self_tail h, consMat_cons]
+  simp only [Matrix.mul_apply]
+  rw [sum_cons]
+  simp only [consMat_cons, ite_mul, zero_mul, mul_ite, mul_zero]
+  by_cases hl : g 0 = h 0
+  · rw [ite_eq_left hl, Finset.sum_eq_single (g 0) (fun x _ hx => by simp [Ne.symm hx]) (by simp)]
+    simp [hl]
+  · rw [ite_eq_right hl]
+    refine (Finset.sum_eq_zero fun x _ => Finset.sum_eq_zero fun j _ => ?_).symm
+    split_ifs with h1 h2
+    · exact absurd (h2.trans h1) hl
+    · rfl
+    · rfl
+
+theorem consMat_one {k : ℕ} : consMat (1 : Matrix (Fin k → Fin N) (Fin k → Fin N) ℂ) = 1 := by
+  ext g h
+  rw [← Fin.cons_self_tail g, ← Fin.cons_self_tail h, consMat_cons]
+  by_cases h0 : g 0 = h 0
+  · by_cases ht : Fin.tail g = Fin.tail h
+    · rw [ite_eq_left h0, ht, h0, Matrix.one_apply_eq, Matrix.one_apply_eq]
+    · rw [ite_eq_left h0, Matrix.one_apply_ne ht, Matrix.one_apply_ne fun e => ht (Fin.cons_inj.1 e).2]
+  · rw [ite_eq_right h0, Matrix.one_apply_ne fun e => h0 (Fin.cons_inj.1 e).1]
+
+theorem consMat_conjTranspose {a b : ℕ} (T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    consMat Tᴴ = (consMat T)ᴴ := by
+  ext g h
+  rw [← Fin.cons_self_tail g, ← Fin.cons_self_tail h, conjTranspose_apply, consMat_cons,
+    consMat_cons, conjTranspose_apply]
+  by_cases hl : g 0 = h 0
+  · rw [ite_eq_left hl, ite_eq_left hl.symm]
+  · rw [ite_eq_right hl, ite_eq_right fun e => hl e.symm, star_zero]
+
+theorem consMat_add {a b : ℕ} (T S : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    consMat (T + S) = consMat T + consMat S := by
+  ext g h
+  simp only [consMat, of_apply, Matrix.add_apply]
+  split_ifs <;> simp
+
+theorem consMat_smul {a b : ℕ} (c : ℂ) (T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    consMat (c • T) = c • consMat T := by
+  ext g h
+  simp only [consMat, of_apply, Matrix.smul_apply]
+  split_ifs <;> simp
+
+theorem consMat_extendRect {a b : ℕ} (T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) :
+    consMat (extendRect T) = extendRect (consMat T) := by
+  ext g h
+  simp only [consMat, extendRect, of_apply, Fin.tail_init_eq_init_tail]
+  have hg : Fin.tail g (Fin.last b) = g (Fin.last (b + 1)) := by simp [Fin.tail]
+  have hh : Fin.tail h (Fin.last a) = h (Fin.last (a + 1)) := by simp [Fin.tail]
+  rw [hg, hh, show Fin.init g 0 = g 0 from rfl, show Fin.init h 0 = h 0 from rfl]
+  split_ifs <;> simp_all
+
+theorem eq_iff_head_tail {k : ℕ} {x y : Fin (k + 1) → Fin N} :
+    x = y ↔ x 0 = y 0 ∧ Fin.tail x = Fin.tail y :=
+  ⟨fun h => h ▸ ⟨rfl, rfl⟩, fun h => by
+    rw [← Fin.cons_self_tail x, ← Fin.cons_self_tail y, h.1, h.2]⟩
+
+theorem init_eq_iff {k : ℕ} {g' : Fin (k + 2) → Fin N} {g : Fin (k + 1) → Fin N} :
+    Fin.init g' = g ↔ g' 0 = g 0 ∧ Fin.init (Fin.tail g') = Fin.tail g := by
+  rw [eq_iff_head_tail, Fin.tail_init_eq_init_tail]
+  rfl
+
+theorem consMat_coevEven (k : ℕ) : consMat (coevEven (N := N) k) = coevEven (k + 1) := by
+  ext g' g
+  simp only [consMat, coevEven, of_apply]
+  by_cases h1 : g' 0 = g 0 <;> by_cases h2 : Fin.init (Fin.tail g') = Fin.tail g <;>
+    simp [h1, h2, init_eq_iff]
+
+theorem consMat_coevOdd (m : ℕ) : consMat (coevOdd (N := N) (m + 1)) = coevOdd (m + 2) := by
+  ext g' g
+  simp only [consMat, coevOdd, of_apply, lastLetter_succ, Option.some.injEq]
+  have e1 : Fin.tail g' (Fin.last (m + 1)) = g' (Fin.last (m + 2)) := by simp [Fin.tail]
+  have e2 : Fin.tail g (Fin.last m) = g (Fin.last (m + 1)) := by simp [Fin.tail]
+  rw [e1, e2]
+  by_cases h1 : g' 0 = g 0 <;> by_cases h2 : Fin.init (Fin.tail g') = Fin.tail g <;>
+    simp [h1, h2, init_eq_iff]
+
+theorem diagLast_consMat {a b : ℕ} {T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ}
+    (hT : DiagLast T) : DiagLast (consMat T) := fun g h hgh => by
+  simp only [consMat, of_apply] at hgh
+  by_cases h0 : g 0 = h 0
+  swap
+  · exact absurd (ite_eq_right h0) hgh
+  rw [ite_eq_left h0] at hgh
+  have key := hT _ _ hgh
+  obtain _ | m := b <;> obtain _ | m' := a
+  · simp [lastLetter_succ, h0]
+  · simp [lastLetter] at key
+  · simp [lastLetter] at key
+  · rw [lastLetter_succ, lastLetter_succ] at key ⊢
+    simpa [Fin.tail] using key
+
+def leftX : (ℓ ℓ' : Level) → HomMat N ℓ ℓ' → HomMat N ℓ.next.next ℓ'.next.next
+  | (false, _), (false, _), T => consMat T
+  | (false, _), (true, _), T => consMat T
+  | (true, _), (false, _), T => consMat T
+  | (true, _), (true, _), T => consMat T
+
+theorem leftX_mul {ℓ ℓ' ℓ'' : Level} (T : HomMat N ℓ' ℓ'') (S : HomMat N ℓ ℓ') :
+    leftX ℓ ℓ'' (T * S) = leftX ℓ' ℓ'' T * leftX ℓ ℓ' S := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> obtain ⟨_ | _, c⟩ := ℓ'' <;>
+    exact consMat_mul T S
+
+theorem leftX_one (ℓ : Level) : leftX ℓ ℓ (1 : HomMat N ℓ ℓ) = 1 := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> exact consMat_one
+
+theorem leftX_conjTranspose {ℓ ℓ' : Level} (T : HomMat N ℓ ℓ') :
+    leftX ℓ' ℓ Tᴴ = (leftX ℓ ℓ' T)ᴴ := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> exact consMat_conjTranspose T
+
+theorem leftX_add {ℓ ℓ' : Level} (T S : HomMat N ℓ ℓ') :
+    leftX ℓ ℓ' (T + S) = leftX ℓ ℓ' T + leftX ℓ ℓ' S := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> exact consMat_add T S
+
+theorem leftX_smul {ℓ ℓ' : Level} (c : ℂ) (T : HomMat N ℓ ℓ') :
+    leftX ℓ ℓ' (c • T) = c • leftX ℓ ℓ' T := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> exact consMat_smul c T
+
+theorem leftX_tensorX {ℓ ℓ' : Level} (h : ℓ.1 = ℓ'.1) (T : HomMat N ℓ ℓ') :
+    leftX ℓ.next ℓ'.next (tensorX ℓ ℓ' T) = tensorX ℓ.next.next ℓ'.next.next (leftX ℓ ℓ' T) := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> cases h
+  · exact consMat_extendRect T
+  · rfl
+
+theorem leftX_coev {ℓ : Level} (hℓ : ℓ.1 = true → 0 < ℓ.2) :
+    leftX ℓ ℓ.next.next (coev ℓ) = coev (N := N) ℓ.next.next := by
+  obtain ⟨_ | _, k⟩ := ℓ
+  · exact consMat_coevEven k
+  · obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by have := hℓ rfl; simp at this; omega⟩
+    exact consMat_coevOdd m
+
+theorem diagLast_leftX {ℓ ℓ' : Level} {T : HomMat N ℓ ℓ'} (hT : DiagLast T) :
+    DiagLast (leftX ℓ ℓ' T) := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ' <;> exact diagLast_consMat hT
+
 namespace MagicUnitary
 
 variable (M : MagicUnitary N A)
 
-def corner (ℓ ℓ' : Level) (q : HomMat N ℓ' ℓ') (p : HomMat N ℓ ℓ) : Submodule ℂ (HomMat N ℓ ℓ') where
-  carrier := {x | x ∈ M.homSpace ℓ ℓ' ∧ q * x * p = x}
+theorem coeff_cons_ofFn {k : ℕ} (c d : Fin N) (g h : Fin k → Fin N) :
+    M.coeff (List.ofFn (Fin.cons c g : Fin (k + 1) → Fin N))
+      (List.ofFn (Fin.cons d h : Fin (k + 1) → Fin N)) =
+      M.u c d * M.coeff (List.ofFn g) (List.ofFn h) := by
+  simp [List.ofFn_succ, coeff]
+
+theorem consMat_intertwines {a b : ℕ} {T : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ}
+    (hT : M.unitaryMatrix b * T.map (algebraMap ℂ A) = T.map (algebraMap ℂ A) * M.unitaryMatrix a) :
+    M.unitaryMatrix (b + 1) * (consMat T).map (algebraMap ℂ A) =
+      (consMat T).map (algebraMap ℂ A) * M.unitaryMatrix (a + 1) := by
+  ext g h
+  rw [← Fin.cons_self_tail g, ← Fin.cons_self_tail h]
+  have hgh := congrFun (congrFun hT (Fin.tail g)) (Fin.tail h)
+  simp only [Matrix.mul_apply, Matrix.map_apply, unitaryMatrix, of_apply] at hgh ⊢
+  rw [sum_cons, sum_cons]
+  simp only [consMat_cons, M.coeff_cons_ofFn, apply_ite (algebraMap ℂ A), map_zero, mul_ite,
+    mul_zero, ite_mul, zero_mul]
+  rw [Finset.sum_eq_single (h 0) (fun x _ hx => Finset.sum_eq_zero fun j _ => by simp [hx])
+      (by simp),
+    Finset.sum_eq_single (g 0) (fun x _ hx => Finset.sum_eq_zero fun j _ => by simp [Ne.symm hx])
+      (by simp)]
+  simp only [ite_true]
+  calc ∑ j, M.u (g 0) (h 0) * M.coeff (List.ofFn (Fin.tail g)) (List.ofFn j) *
+        algebraMap ℂ A (T j (Fin.tail h))
+      = M.u (g 0) (h 0) * ∑ j, M.coeff (List.ofFn (Fin.tail g)) (List.ofFn j) *
+        algebraMap ℂ A (T j (Fin.tail h)) := by
+        rw [Finset.mul_sum]
+        exact Finset.sum_congr rfl fun j _ => mul_assoc _ _ _
+    _ = M.u (g 0) (h 0) * ∑ j, algebraMap ℂ A (T (Fin.tail g) j) *
+        M.coeff (List.ofFn j) (List.ofFn (Fin.tail h)) := by rw [hgh]
+    _ = _ := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rw [← mul_assoc, ← mul_assoc, Algebra.commutes]
+
+theorem leftX_mem {ℓ ℓ' : Level} {T : HomMat N ℓ ℓ'} (hT : T ∈ M.homSpace ℓ ℓ') :
+    leftX ℓ ℓ' T ∈ M.homSpace ℓ.next.next ℓ'.next.next := by
+  obtain ⟨_ | _, a⟩ := ℓ <;> obtain ⟨_ | _, b⟩ := ℓ'
+  · exact ⟨M.consMat_intertwines hT.1, fun h => absurd h Bool.false_ne_true⟩
+  · exact ⟨M.consMat_intertwines hT.1, fun h => absurd h Bool.false_ne_true⟩
+  · exact ⟨M.consMat_intertwines hT.1, fun _ => diagLast_consMat (hT.2 rfl)⟩
+  · exact ⟨M.consMat_intertwines hT.1, fun _ => diagLast_consMat (hT.2 rfl)⟩
+
+end MagicUnitary
+
+def addStrand (a b : ℕ) (x : HomMat N (level a) (level b)) :
+    HomMat N (level (a + 1)) (level (b + 1)) :=
+  tensorX (level a) (level b) x
+
+def cup (a : ℕ) : HomMat N (level a) (level (a + 2)) := coev (level a)
+
+def addLetter (a b : ℕ) (x : HomMat N (level a) (level b)) :
+    HomMat N (level (a + 2)) (level (b + 2)) :=
+  leftX (level a) (level b) x
+
+theorem addStrand_mul {a b c : ℕ} (h₁ : (level a).1 = (level b).1) (h₂ : (level b).1 = (level c).1)
+    (x : HomMat N (level b) (level c)) (y : HomMat N (level a) (level b)) :
+    addStrand a c (x * y) = addStrand b c x * addStrand a b y :=
+  tensorX_mul h₁ h₂ x y
+
+theorem addStrand_one (a : ℕ) : addStrand a a (1 : HomMat N (level a) (level a)) = 1 :=
+  tensorX_one _
+
+theorem addStrand_conjTranspose {a b : ℕ} (h : (level a).1 = (level b).1)
+    (x : HomMat N (level a) (level b)) : addStrand b a xᴴ = (addStrand a b x)ᴴ :=
+  tensorX_conjTranspose h x
+
+theorem addStrand_add {a b : ℕ} (x y : HomMat N (level a) (level b)) :
+    addStrand a b (x + y) = addStrand a b x + addStrand a b y :=
+  tensorX_add x y
+
+theorem addStrand_smul {a b : ℕ} (c : ℂ) (x : HomMat N (level a) (level b)) :
+    addStrand a b (c • x) = c • addStrand a b x :=
+  tensorX_smul c x
+
+theorem addStrand_zero (a b : ℕ) : addStrand a b (0 : HomMat N (level a) (level b)) = 0 := by
+  have := addStrand_smul (0 : ℂ) (0 : HomMat N (level a) (level b))
+  rwa [zero_smul, zero_smul] at this
+
+theorem addStrand_sum {a b : ℕ} {ι : Type*} (P : Finset ι) (f : ι → HomMat N (level a) (level b)) :
+    addStrand a b (∑ i ∈ P, f i) = ∑ i ∈ P, addStrand a b (f i) :=
+  map_sum (AddMonoidHom.mk' (addStrand a b) addStrand_add) f P
+
+def strands (s : ℕ) : (r : ℕ) → HomMat N (level s) (level s) → HomMat N (level (s + r)) (level (s + r))
+  | 0, x => x
+  | r + 1, x => addStrand (s + r) (s + r) (strands s r x)
+
+theorem naturality_cup {a b : ℕ} (h : (level a).1 = (level b).1) {x : HomMat N (level a) (level b)}
+    (hx : (level a).1 = true → DiagLast x) :
+    addStrand (a + 1) (b + 1) (addStrand a b x) * cup a = cup b * x :=
+  naturality h hx
+
+theorem cup_zigzag_one (a : ℕ) : (cup (N := N) (a + 1))ᴴ * addStrand a (a + 2) (cup a) =
+    (1 : HomMat N (level (a + 1)) (level (a + 1))) :=
+  zigzag_one (level_valid a)
+
+theorem cup_zigzag_two (a : ℕ) : addStrand (a + 2) a (cup (N := N) a)ᴴ * cup (a + 1) =
+    (1 : HomMat N (level (a + 1)) (level (a + 1))) :=
+  zigzag_two (level_valid a)
+
+theorem addLetter_mul {a b c : ℕ} (x : HomMat N (level b) (level c)) (y : HomMat N (level a) (level b)) :
+    addLetter a c (x * y) = addLetter b c x * addLetter a b y :=
+  leftX_mul x y
+
+theorem addLetter_conjTranspose {a b : ℕ} (x : HomMat N (level a) (level b)) :
+    addLetter b a xᴴ = (addLetter a b x)ᴴ :=
+  leftX_conjTranspose x
+
+theorem addLetter_addStrand {a b : ℕ} (h : (level a).1 = (level b).1)
+    (x : HomMat N (level a) (level b)) :
+    addLetter (a + 1) (b + 1) (addStrand a b x) = addStrand (a + 2) (b + 2) (addLetter a b x) :=
+  leftX_tensorX h x
+
+theorem addLetter_cup (a : ℕ) : addLetter a (a + 2) (cup (N := N) a) = cup (a + 2) :=
+  leftX_coev (level_valid a)
+
+theorem addLetter_one (a : ℕ) : addLetter a a (1 : HomMat N (level a) (level a)) = 1 :=
+  leftX_one _
+
+theorem addLetter_add {a b : ℕ} (x y : HomMat N (level a) (level b)) :
+    addLetter a b (x + y) = addLetter a b x + addLetter a b y :=
+  leftX_add x y
+
+theorem addLetter_smul {a b : ℕ} (c : ℂ) (x : HomMat N (level a) (level b)) :
+    addLetter a b (c • x) = c • addLetter a b x :=
+  leftX_smul c x
+
+theorem coevEven_conjTranspose_mul (k : ℕ) :
+    (coevEven (N := N) k)ᴴ * coevEven k = (N : ℂ) • (1 : Matrix (Fin k → Fin N) (Fin k → Fin N) ℂ) := by
+  ext g h
+  rw [Matrix.mul_apply, sum_snoc]
+  simp only [coevEven, conjTranspose_apply, of_apply, Fin.init_snoc, Matrix.smul_apply,
+    Matrix.one_apply, apply_ite star, star_one, star_zero, ite_mul, one_mul, zero_mul]
+  by_cases hgh : g = h
+  · subst hgh
+    simp
+  · simp [hgh]
+
+theorem coevOdd_conjTranspose_mul (m : ℕ) :
+    (coevOdd (N := N) (m + 1))ᴴ * coevOdd (N := N) (m + 1) =
+      (1 : Matrix (Fin (m + 1) → Fin N) (Fin (m + 1) → Fin N) ℂ) := by
+  ext g h
+  rw [Matrix.mul_apply, sum_snoc]
+  simp only [coevOdd, conjTranspose_apply, of_apply, Fin.init_snoc, Fin.snoc_last, lastLetter_succ,
+    Option.some.injEq, Matrix.one_apply, apply_ite star, star_one, star_zero, ite_mul, one_mul,
+    zero_mul]
+  by_cases hgh : g = h
+  · subst hgh
+    simp [Finset.sum_ite_eq', ite_and]
+  · simp only [ite_and]
+    rw [ite_eq_right hgh]
+    refine Finset.sum_eq_zero fun c _ => Finset.sum_eq_zero fun j _ => ?_
+    by_cases hj : j = g
+    · subst hj
+      simp [hgh]
+    · simp [hj]
+
+theorem coev_conjTranspose_mul_coev (ℓ : Level) (hℓ : ℓ.1 = true → 0 < ℓ.2) :
+    (coev (N := N) ℓ)ᴴ * coev ℓ = (if ℓ.1 then (1 : ℂ) else N) • (1 : HomMat N ℓ ℓ) := by
+  obtain ⟨_ | _, k⟩ := ℓ
+  · exact coevEven_conjTranspose_mul k
+  · obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by have := hℓ rfl; simp at this; omega⟩
+    rw [ite_eq_left rfl, one_smul]
+    exact coevOdd_conjTranspose_mul m
+
+theorem cup_conjTranspose_mul_cup (a : ℕ) :
+    (cup (N := N) a)ᴴ * cup a = (if (level a).1 then (1 : ℂ) else N) • (1 : HomMat N (level a) (level a)) :=
+  coev_conjTranspose_mul_coev (level a) (level_valid a)
+
+theorem cupScalar_ne_zero (hN : 0 < N) (a : ℕ) : (if (level a).1 then (1 : ℂ) else N) ≠ 0 := by
+  split_ifs
+  · exact one_ne_zero
+  · exact Nat.cast_ne_zero.2 hN.ne'
+
+theorem naturality_cup_star {a b : ℕ} (h : (level a).1 = (level b).1)
+    {x : HomMat N (level a) (level b)} (hx : (level b).1 = true → DiagLast xᴴ) :
+    (cup b)ᴴ * addStrand (a + 1) (b + 1) (addStrand a b x) = x * (cup a)ᴴ := by
+  have hnat := congrArg conjTranspose (naturality_cup h.symm (x := xᴴ) hx)
+  have h' : (level (b + 1)).1 = (level (a + 1)).1 := by
+    rw [show level (b + 1) = (level b).next from rfl, show level (a + 1) = (level a).next from rfl,
+      next_fst_ne, next_fst_ne, h]
+  rwa [conjTranspose_mul, conjTranspose_mul, conjTranspose_conjTranspose,
+    ← addStrand_conjTranspose h' (addStrand b a xᴴ), ← addStrand_conjTranspose h.symm xᴴ,
+    conjTranspose_conjTranspose] at hnat
+
+def ent {m n : ℕ} (X : Matrix (Fin m → Fin N) (Fin n → Fin N) ℂ) (I J : Word N) : ℂ :=
+  if h : I.length = m ∧ J.length = n then
+    X (fun i => I[i.1]'(by rw [h.1]; exact i.2)) (fun j => J[j.1]'(by rw [h.2]; exact j.2))
+  else 0
+
+theorem ent_eq_zero {m n : ℕ} (X : Matrix (Fin m → Fin N) (Fin n → Fin N) ℂ) {I J : Word N}
+    (h : ¬ (I.length = m ∧ J.length = n)) : ent X I J = 0 := by
+  simp only [ent, h, dite_false]
+
+theorem ent_ofFn {m n : ℕ} (X : Matrix (Fin m → Fin N) (Fin n → Fin N) ℂ) (g : Fin m → Fin N)
+    (h : Fin n → Fin N) : ent X (List.ofFn g) (List.ofFn h) = X g h := by
+  simp [ent]
+
+theorem ext_ent {m n : ℕ} {X Y : Matrix (Fin m → Fin N) (Fin n → Fin N) ℂ}
+    (h : ∀ I J, ent X I J = ent Y I J) : X = Y :=
+  Matrix.ext fun g g' => by rw [← ent_ofFn X g g', ← ent_ofFn Y g g', h]
+
+theorem ent_mul {m n k : ℕ} (X : Matrix (Fin m → Fin N) (Fin n → Fin N) ℂ)
+    (Y : Matrix (Fin n → Fin N) (Fin k → Fin N) ℂ) (I K : Word N) :
+    ent (X * Y) I K = ∑ J ∈ words N n, ent X I J * ent Y J K := by
+  by_cases h : I.length = m ∧ K.length = k
+  · obtain ⟨g, rfl⟩ := exists_ofFn h.1
+    obtain ⟨g', rfl⟩ := exists_ofFn h.2
+    rw [ent_ofFn, Matrix.mul_apply, sum_words_eq_sum_ofFn]
+    simp only [ent_ofFn]
+  · rw [ent_eq_zero _ h]
+    refine (Finset.sum_eq_zero fun J _ => ?_).symm
+    rcases not_and_or.1 h with h1 | h1
+    · rw [ent_eq_zero X fun h' => h1 h'.1, zero_mul]
+    · rw [ent_eq_zero Y fun h' => h1 h'.2, mul_zero]
+
+theorem cons_ofFn {k : ℕ} (c : Fin N) (g : Fin k → Fin N) :
+    c :: List.ofFn g = List.ofFn (Fin.cons c g : Fin (k + 1) → Fin N) := by
+  simp [List.ofFn_succ]
+
+theorem append_ofFn {k : ℕ} (c : Fin N) (g : Fin k → Fin N) :
+    List.ofFn g ++ [c] = List.ofFn (Fin.snoc g c : Fin (k + 1) → Fin N) := by
+  rw [List.ofFn_succ', List.concat_eq_append]
+  simp only [Fin.snoc_castSucc, Fin.snoc_last]
+
+theorem ent_consMat {a b : ℕ} (X : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) (c d : Fin N)
+    (I J : Word N) : ent (consMat X) (c :: I) (d :: J) = if c = d then ent X I J else 0 := by
+  by_cases h : I.length = b ∧ J.length = a
+  · obtain ⟨g, rfl⟩ := exists_ofFn h.1
+    obtain ⟨g', rfl⟩ := exists_ofFn h.2
+    rw [cons_ofFn, cons_ofFn, ent_ofFn, consMat_cons, ent_ofFn]
+  · rw [ent_eq_zero _ (by simpa using h), ent_eq_zero _ h, ite_self]
+
+theorem ent_extendRect {a b : ℕ} (X : Matrix (Fin b → Fin N) (Fin a → Fin N) ℂ) (c d : Fin N)
+    (I J : Word N) : ent (extendRect X) (I ++ [c]) (J ++ [d]) = if c = d then ent X I J else 0 := by
+  by_cases h : I.length = b ∧ J.length = a
+  · obtain ⟨g, rfl⟩ := exists_ofFn h.1
+    obtain ⟨g', rfl⟩ := exists_ofFn h.2
+    rw [append_ofFn, append_ofFn, ent_ofFn, ent_ofFn]
+    simp [extendRect]
+  · rw [ent_eq_zero _ (by simpa using h), ent_eq_zero _ h, ite_self]
+
+theorem ent_leftX (ℓ ℓ' : Level) (X : HomMat N ℓ ℓ') : ent (leftX ℓ ℓ' X) = ent (consMat X) := by
+  obtain ⟨_ | _, k⟩ := ℓ <;> obtain ⟨_ | _, l⟩ := ℓ' <;> rfl
+
+theorem ent_tensorX_even (ℓ : Level) (h : ℓ.1 = false) (X : HomMat N ℓ ℓ) :
+    ent (tensorX ℓ ℓ X) = ent (extendRect X) := by
+  obtain ⟨_ | _, k⟩ := ℓ
+  · rfl
+  · exact absurd h (by simp)
+
+theorem ent_tensorX_odd (ℓ : Level) (h : ℓ.1 = true) (X : HomMat N ℓ ℓ) :
+    ent (tensorX ℓ ℓ X) = ent X := by
+  obtain ⟨_ | _, k⟩ := ℓ
+  · exact absurd h (by simp)
+  · rfl
+
+def letterLin (a b : ℕ) :
+    HomMat N (level a) (level b) →ₗ[ℂ] HomMat N (level (a + 2)) (level (b + 2)) where
+  toFun := addLetter a b
+  map_add' := addLetter_add
+  map_smul' := addLetter_smul
+
+def padL (t : ℕ) :
+    (k : ℕ) → HomMat N (level 0) (level (2 * t)) →ₗ[ℂ] HomMat N (level (2 * k)) (level (2 * t + 2 * k))
+  | 0 => LinearMap.id
+  | k + 1 => letterLin (2 * k) (2 * t + 2 * k) ∘ₗ padL t k
+
+def castL {a m m' : ℕ} (h : m = m') :
+    HomMat N (level a) (level m) →ₗ[ℂ] HomMat N (level a) (level m') :=
+  h ▸ LinearMap.id
+
+theorem ent_castL {a m m' : ℕ} (h : m = m') (X : HomMat N (level a) (level m)) :
+    ent (castL h X) = ent X := by
+  subst h
+  rfl
+
+variable (N) in
+structure Category where
+  hom : (a b : ℕ) → Submodule ℂ (HomMat N (level a) (level b))
+  diagLast : ∀ {a b : ℕ} {x : HomMat N (level a) (level b)}, x ∈ hom a b →
+    (level a).1 = true → DiagLast x
+  mul_mem : ∀ {a b c : ℕ} {x : HomMat N (level b) (level c)} {y : HomMat N (level a) (level b)},
+    (level a).1 = (level b).1 → x ∈ hom b c → y ∈ hom a b → x * y ∈ hom a c
+  conjTranspose_mem : ∀ {a b : ℕ} {x : HomMat N (level a) (level b)},
+    (level a).1 = (level b).1 → x ∈ hom a b → xᴴ ∈ hom b a
+  one_mem : ∀ a, (1 : HomMat N (level a) (level a)) ∈ hom a a
+  addStrand_mem : ∀ {a b : ℕ} {x : HomMat N (level a) (level b)},
+    (level a).1 = (level b).1 → x ∈ hom a b → addStrand a b x ∈ hom (a + 1) (b + 1)
+  cup_mem : ∀ a, cup a ∈ hom a (a + 2)
+  addLetter_mem : ∀ {a b : ℕ} {x : HomMat N (level a) (level b)},
+    x ∈ hom a b → addLetter a b x ∈ hom (a + 2) (b + 2)
+
+namespace MagicUnitary
+
+variable (M : MagicUnitary N A)
+
+def category : Category N where
+  hom a b := M.homSpace (level a) (level b)
+  diagLast hx h := hx.2 h
+  mul_mem h hx hy := M.mul_mem_homSpace h hx hy
+  conjTranspose_mem h hx := M.conjTranspose_mem_homSpace h hx
+  one_mem a := M.one_mem_homSpace (level a)
+  addStrand_mem h hx := M.tensorX_mem h hx
+  cup_mem a := M.coev_mem (level a)
+  addLetter_mem hx := M.leftX_mem hx
+
+end MagicUnitary
+
+namespace Category
+
+variable (C : Category N)
+
+def corner (a b : ℕ) (q : HomMat N (level b) (level b)) (p : HomMat N (level a) (level a)) :
+    Submodule ℂ (HomMat N (level a) (level b)) where
+  carrier := {x | x ∈ C.hom a b ∧ q * x * p = x}
   zero_mem' := ⟨zero_mem _, by simp⟩
   add_mem' hx hy := ⟨add_mem hx.1 hy.1, by rw [Matrix.mul_add, Matrix.add_mul, hx.2, hy.2]⟩
   smul_mem' c x hx := ⟨Submodule.smul_mem _ c hx.1, by rw [Matrix.mul_smul, Matrix.smul_mul, hx.2]⟩
 
-theorem finrank_corner_reciprocity {ℓ ℓ' : Level} (hℓ : ℓ.1 = true → 0 < ℓ.2)
-    (hℓ' : ℓ'.1 = true → 0 < ℓ'.2) (h : ℓ.next.1 = ℓ'.1)
-    {p : HomMat N ℓ ℓ} (hp : p ∈ M.homSpace ℓ ℓ) {q : HomMat N ℓ' ℓ'}
-    (hq : q ∈ M.homSpace ℓ' ℓ') :
-    Module.finrank ℂ (M.corner ℓ.next ℓ' q (tensorX ℓ ℓ p)) =
-      Module.finrank ℂ (M.corner ℓ ℓ'.next (tensorX ℓ' ℓ' q) p) := by
-  have h2 := next_next_fst ℓ
-  have h3 := next_next_fst ℓ'
-  have hpar : ℓ'.next.1 = ℓ.1 := by rw [next_fst_ne, ← h, next_fst_ne, Bool.not_not]
-  let Φ : HomMat N ℓ.next ℓ' →ₗ[ℂ] HomMat N ℓ ℓ'.next :=
-    { toFun x := tensorX ℓ.next ℓ' x * coev ℓ
-      map_add' x y := by rw [tensorX_add, Matrix.add_mul]
-      map_smul' c x := by rw [tensorX_smul, Matrix.smul_mul]; rfl }
-  let Ψ : HomMat N ℓ ℓ'.next →ₗ[ℂ] HomMat N ℓ.next ℓ' :=
-    { toFun y := (coev ℓ')ᴴ * tensorX ℓ ℓ'.next y
-      map_add' x y := by rw [tensorX_add, Matrix.mul_add]
-      map_smul' c x := by rw [tensorX_smul, Matrix.mul_smul]; rfl }
-  have hΨΦ : ∀ x ∈ M.homSpace ℓ.next ℓ', Ψ (Φ x) = x := fun x hx => by
-    show (coev ℓ')ᴴ * tensorX ℓ ℓ'.next (tensorX ℓ.next ℓ' x * coev ℓ) = x
-    rw [tensorX_mul h2.symm (by rw [h2, hpar]), ← Matrix.mul_assoc]
-    have hnat := naturality h.symm (x := xᴴ) ((M.conjTranspose_mem_homSpace h hx).2)
+theorem finrank_corner_reciprocity {a b : ℕ} (h : (level (a + 1)).1 = (level b).1)
+    {p : HomMat N (level a) (level a)} (hp : p ∈ C.hom a a) {q : HomMat N (level b) (level b)}
+    (hq : q ∈ C.hom b b) :
+    Module.finrank ℂ (C.corner (a + 1) b q (addStrand a a p)) =
+      Module.finrank ℂ (C.corner a (b + 1) (addStrand b b q) p) := by
+  have h2 : (level a).1 = (level (a + 2)).1 := (next_next_fst (level a)).symm
+  have h3 : (level b).1 = (level (b + 2)).1 := (next_next_fst (level b)).symm
+  have hpar : (level (b + 1)).1 = (level a).1 := by
+    rw [level_fst_eq_iff] at h ⊢
+    omega
+  have hab : (level (a + 1)).1 = (level (b + 2)).1 := by
+    rw [level_fst_eq_iff] at h ⊢
+    omega
+  have ha2 : (level (a + 2)).1 = (level (b + 1)).1 := by
+    rw [level_fst_eq_iff] at h ⊢
+    omega
+  let Φ : HomMat N (level (a + 1)) (level b) →ₗ[ℂ] HomMat N (level a) (level (b + 1)) :=
+    { toFun x := addStrand (a + 1) b x * cup a
+      map_add' x y := by rw [addStrand_add, Matrix.add_mul]
+      map_smul' c x := by rw [addStrand_smul, Matrix.smul_mul]; rfl }
+  let Ψ : HomMat N (level a) (level (b + 1)) →ₗ[ℂ] HomMat N (level (a + 1)) (level b) :=
+    { toFun y := (cup b)ᴴ * addStrand a (b + 1) y
+      map_add' x y := by rw [addStrand_add, Matrix.mul_add]
+      map_smul' c x := by rw [addStrand_smul, Matrix.mul_smul]; rfl }
+  have hΨΦ : ∀ x ∈ C.hom (a + 1) b, Ψ (Φ x) = x := fun x hx => by
+    show (cup b)ᴴ * addStrand a (b + 1) (addStrand (a + 1) b x * cup a) = x
+    rw [addStrand_mul h2 ha2, ← Matrix.mul_assoc]
+    have hnat := naturality_cup h.symm (x := xᴴ) (C.diagLast (C.conjTranspose_mem h hx))
     have := congrArg conjTranspose hnat
-    rw [conjTranspose_mul, conjTranspose_mul, ← tensorX_conjTranspose (hpar.trans h2.symm),
-      ← tensorX_conjTranspose h.symm, conjTranspose_conjTranspose] at this
-    rw [this, Matrix.mul_assoc, zigzag_one hℓ, Matrix.mul_one]
-  have hΦΨ : ∀ y ∈ M.homSpace ℓ ℓ'.next, Φ (Ψ y) = y := fun y hy => by
-    show tensorX ℓ.next ℓ' ((coev ℓ')ᴴ * tensorX ℓ ℓ'.next y) * coev ℓ = y
-    rw [tensorX_mul (by rw [next_fst_ne, next_next_fst, ← hpar, next_fst_ne, Bool.not_not]) h3, Matrix.mul_assoc,
-      naturality hpar.symm (fun h => hy.2 h), ← Matrix.mul_assoc, zigzag_two hℓ', Matrix.one_mul]
-  have hΦmem : ∀ x ∈ M.corner ℓ.next ℓ' q (tensorX ℓ ℓ p),
-      Φ x ∈ M.corner ℓ ℓ'.next (tensorX ℓ' ℓ' q) p := fun x hx => by
-    refine ⟨M.mul_mem_homSpace h2.symm (M.tensorX_mem h hx.1) (M.coev_mem ℓ), ?_⟩
+    rw [conjTranspose_mul, conjTranspose_mul, ← addStrand_conjTranspose ha2.symm,
+      ← addStrand_conjTranspose h.symm, conjTranspose_conjTranspose] at this
+    rw [this, Matrix.mul_assoc, cup_zigzag_one, Matrix.mul_one]
+  have hΦΨ : ∀ y ∈ C.hom a (b + 1), Φ (Ψ y) = y := fun y hy => by
+    show addStrand (a + 1) b ((cup b)ᴴ * addStrand a (b + 1) y) * cup a = y
+    rw [addStrand_mul hab h3.symm, Matrix.mul_assoc,
+      naturality_cup hpar.symm (fun h => C.diagLast hy h), ← Matrix.mul_assoc, cup_zigzag_two,
+      Matrix.one_mul]
+  have hΦmem : ∀ x ∈ C.corner (a + 1) b q (addStrand a a p),
+      Φ x ∈ C.corner a (b + 1) (addStrand b b q) p := fun x hx => by
+    refine ⟨C.mul_mem h2 (C.addStrand_mem h hx.1) (C.cup_mem a), ?_⟩
     simp only [Φ, LinearMap.coe_mk, AddHom.coe_mk]
-    rw [Matrix.mul_assoc, Matrix.mul_assoc (tensorX ℓ.next ℓ' x),
-      ← naturality rfl (fun h => hp.2 h), ← Matrix.mul_assoc (tensorX ℓ.next ℓ' x),
-      ← Matrix.mul_assoc, ← tensorX_mul rfl h, ← tensorX_mul h rfl, ← Matrix.mul_assoc, hx.2]
-  have hΨmem : ∀ y ∈ M.corner ℓ ℓ'.next (tensorX ℓ' ℓ' q) p,
-      Ψ y ∈ M.corner ℓ.next ℓ' q (tensorX ℓ ℓ p) := fun y hy => by
-    refine ⟨M.mul_mem_homSpace (by rw [next_fst_ne, next_next_fst, ← hpar, next_fst_ne, Bool.not_not])
-      (M.conjTranspose_mem_homSpace h3.symm (M.coev_mem ℓ')) (M.tensorX_mem hpar.symm hy.1), ?_⟩
+    rw [Matrix.mul_assoc, Matrix.mul_assoc (addStrand (a + 1) b x),
+      ← naturality_cup rfl (fun h => C.diagLast hp h), ← Matrix.mul_assoc (addStrand (a + 1) b x),
+      ← Matrix.mul_assoc, ← addStrand_mul rfl h, ← addStrand_mul h rfl, ← Matrix.mul_assoc, hx.2]
+  have hΨmem : ∀ y ∈ C.corner a (b + 1) (addStrand b b q) p,
+      Ψ y ∈ C.corner (a + 1) b q (addStrand a a p) := fun y hy => by
+    refine ⟨C.mul_mem hab (C.conjTranspose_mem h3 (C.cup_mem b)) (C.addStrand_mem hpar.symm hy.1), ?_⟩
     simp only [Ψ, LinearMap.coe_mk, AddHom.coe_mk]
-    have hnat := naturality (ℓ := ℓ') rfl (x := qᴴ) ((M.conjTranspose_mem_homSpace rfl hq).2)
+    have hnat := naturality_cup (a := b) rfl (x := qᴴ) (C.diagLast (C.conjTranspose_mem rfl hq))
     have hq' := congrArg conjTranspose hnat
-    rw [conjTranspose_mul, conjTranspose_mul, ← tensorX_conjTranspose rfl,
-      ← tensorX_conjTranspose rfl, conjTranspose_conjTranspose] at hq'
-    rw [← Matrix.mul_assoc q, ← hq', Matrix.mul_assoc (coev ℓ')ᴴ,
-      Matrix.mul_assoc (coev ℓ')ᴴ, ← tensorX_mul hpar.symm rfl, ← tensorX_mul rfl hpar.symm, hy.2]
-  let e : M.corner ℓ.next ℓ' q (tensorX ℓ ℓ p) ≃ₗ[ℂ]
-      M.corner ℓ ℓ'.next (tensorX ℓ' ℓ' q) p :=
+    rw [conjTranspose_mul, conjTranspose_mul, ← addStrand_conjTranspose rfl,
+      ← addStrand_conjTranspose rfl, conjTranspose_conjTranspose] at hq'
+    rw [← Matrix.mul_assoc q, ← hq', Matrix.mul_assoc (cup b)ᴴ, Matrix.mul_assoc (cup b)ᴴ,
+      ← addStrand_mul hpar.symm rfl, ← addStrand_mul rfl hpar.symm, hy.2]
+  let e : C.corner (a + 1) b q (addStrand a a p) ≃ₗ[ℂ] C.corner a (b + 1) (addStrand b b q) p :=
     { toFun x := ⟨Φ x.1, hΦmem x.1 x.2⟩
       invFun y := ⟨Ψ y.1, hΨmem y.1 y.2⟩
       map_add' x y := Subtype.ext (map_add Φ x.1 y.1)
@@ -531,6 +1022,6 @@ theorem finrank_corner_reciprocity {ℓ ℓ' : Level} (hℓ : ℓ.1 = true → 0
       right_inv y := Subtype.ext (hΦΨ y y.2.1) }
   exact e.finrank_eq
 
-end MagicUnitary
+end Category
 
 end MaxQSub.General

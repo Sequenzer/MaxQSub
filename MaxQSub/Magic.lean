@@ -4,6 +4,15 @@ namespace MaxQSub
 
 variable {A : Type*} [CStarAlgebra A]
 
+theorem sum_sum_star_mul_self_eq_zero {ι κ : Type*} [Fintype ι] [Fintype κ]
+    (x : ι → κ → A) (h : ∑ i, ∑ j, star (x i j) * x i j = 0) (i : ι) (j : κ) : x i j = 0 := by
+  let _ := CStarAlgebra.spectralOrder A
+  have _ := CStarAlgebra.spectralOrderedRing A
+  have hrow := (Finset.sum_eq_zero_iff_of_nonneg fun k _ =>
+    Finset.sum_nonneg fun l _ => star_mul_self_nonneg (x k l)).1 h i (Finset.mem_univ i)
+  exact star_mul_self_eq_zero.1 ((Finset.sum_eq_zero_iff_of_nonneg fun l _ =>
+    star_mul_self_nonneg (x i l)).1 hrow j (Finset.mem_univ j))
+
 theorem mul_eq_zero_of_sum_eq_one {ι : Type*} [Fintype ι] {p : ι → A}
     (hp : ∀ i, IsStarProjection (p i)) (hs : ∑ i, p i = 1) {i j : ι} (hij : i ≠ j) :
     p i * p j = 0 := by
