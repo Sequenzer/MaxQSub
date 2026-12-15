@@ -99,12 +99,12 @@ theorem upperBound_six_odd (x : ℝ) (i : ℕ) :
   rw [upperBound, ite_eq_right (by simp), show (2 * i + 1) / 2 = i by omega]
   ring
 
-theorem lowerBound_six_even (x : ℝ) (i : ℕ) : lowerBound 6 x (2 * (i + 1)) =
+theorem lowerBound_six_even (x : ℝ) (i : ℕ) : lowerBound 6 x (upperBound 6 x) (2 * (i + 1)) =
     x * (6 - x) / 6 * endedDimension 6 i / doubledFactor 6 (i + 1) := by
   rw [lowerBound, ite_eq_left (by simp), show 2 * (i + 1) - 1 = 2 * i + 1 by omega,
     show 2 * (i + 1) / 2 = i + 1 by omega, upperBound_six_odd]
 
-theorem lowerBound_six_odd (x : ℝ) (i : ℕ) : lowerBound 6 x (2 * (i + 1) + 1) =
+theorem lowerBound_six_odd (x : ℝ) (i : ℕ) : lowerBound 6 x (upperBound 6 x) (2 * (i + 1) + 1) =
     x ^ 2 * (dimension 6 i * ((6 - x) * (16 - x) / 20)) / sharedFactor 6 (i + 1) := by
   rw [lowerBound, ite_eq_right (by simp), show 2 * (i + 1) + 1 - 1 = 2 * (i + 1) by omega,
     show (2 * (i + 1) + 1) / 2 = i + 1 by omega, upperBound_six_even]
@@ -146,12 +146,12 @@ theorem even_gap_six (x : ℝ) (j : ℕ) : (endedRatio 6 x j - endedRatio 6 x (j
       (endedDimension_succ_succ 6) (by simp only [endedDimension]; ring)]
 
 theorem not_oddComparison_six_three (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ OddComparison 6 x 3 := by
+    ¬ OddComparison 6 x (upperBound 6 x) 3 := by
   rw [OddComparison, ite_eq_right (by decide), not_le, odd_gap_six,
-    show lowerBound 6 x 3 = _ from lowerBound_six_odd x 0,
+    show lowerBound 6 x (upperBound 6 x) 3 = _ from lowerBound_six_odd x 0,
     show upperBound 6 x 3 = _ from upperBound_six_odd x 1,
     show upperBound 6 x (3 + 2) = _ from upperBound_six_odd x 2,
-    show lowerBound 6 x (3 + 2) = _ from lowerBound_six_odd x 1]
+    show lowerBound 6 x (upperBound 6 x) (3 + 2) = _ from lowerBound_six_odd x 1]
   have hδ : 0 < 6 - x := by linarith
   generalize 6 - x = δ at hδ ⊢
   obtain ⟨v, rfl⟩ : ∃ v, x = 237 / 50 + v := ⟨x - 237 / 50, by ring⟩
@@ -163,12 +163,12 @@ theorem not_oddComparison_six_three (hx : 237 / 50 ≤ x) (hx' : x < 6) :
       positivity
 
 theorem not_oddComparison_six_four (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ OddComparison 6 x 4 := by
+    ¬ OddComparison 6 x (upperBound 6 x) 4 := by
   rw [OddComparison, ite_eq_left (by decide), not_le, odd_gap_six,
-    show lowerBound 6 x 4 = _ from lowerBound_six_even x 1,
+    show lowerBound 6 x (upperBound 6 x) 4 = _ from lowerBound_six_even x 1,
     show upperBound 6 x 4 = _ from upperBound_six_even x 1,
     show upperBound 6 x (4 + 2) = _ from upperBound_six_even x 2,
-    show lowerBound 6 x (4 + 2) = _ from lowerBound_six_even x 2]
+    show lowerBound 6 x (upperBound 6 x) (4 + 2) = _ from lowerBound_six_even x 2]
   have hδ : 0 < 6 - x := by linarith
   generalize 6 - x = δ at hδ ⊢
   obtain ⟨v, rfl⟩ : ∃ v, x = 237 / 50 + v := ⟨x - 237 / 50, by ring⟩
@@ -180,12 +180,12 @@ theorem not_oddComparison_six_four (hx : 237 / 50 ≤ x) (hx' : x < 6) :
       positivity
 
 theorem not_oddComparison_six_five (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ OddComparison 6 x 5 := by
+    ¬ OddComparison 6 x (upperBound 6 x) 5 := by
   rw [OddComparison, ite_eq_right (by decide), not_le, odd_gap_six,
-    show lowerBound 6 x 5 = _ from lowerBound_six_odd x 1,
+    show lowerBound 6 x (upperBound 6 x) 5 = _ from lowerBound_six_odd x 1,
     show upperBound 6 x 5 = _ from upperBound_six_odd x 2,
     show upperBound 6 x (5 + 2) = _ from upperBound_six_odd x 3,
-    show lowerBound 6 x (5 + 2) = _ from lowerBound_six_odd x 2]
+    show lowerBound 6 x (upperBound 6 x) (5 + 2) = _ from lowerBound_six_odd x 2]
   have hδ : 0 < 6 - x := by linarith
   generalize 6 - x = δ at hδ ⊢
   obtain ⟨v, rfl⟩ : ∃ v, x = 237 / 50 + v := ⟨x - 237 / 50, by ring⟩
@@ -197,7 +197,7 @@ theorem not_oddComparison_six_five (hx : 237 / 50 ≤ x) (hx' : x < 6) :
       positivity
 
 theorem not_evenComparison_six_four (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ EvenComparison 6 x 4 := by
+    ¬ EvenComparison 6 x (upperBound 6 x) 4 := by
   have hshared := (sharedFactor_six_bounds 0).1
   have hop := operatorBound_sq_le (N := 6) (m := 4)
     (mul_pos ((by norm_num : (0 : ℝ) < 433 / 125).trans_le hshared)
@@ -225,7 +225,7 @@ theorem not_evenComparison_six_four (hx : 237 / 50 ≤ x) (hx' : x < 6) :
   positivity
 
 theorem not_evenComparison_six_five (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ EvenComparison 6 x 5 := by
+    ¬ EvenComparison 6 x (upperBound 6 x) 5 := by
   have hshared := (sharedFactor_six_bounds 2).1
   have hop := operatorBound_sq_le (N := 6) (m := 5)
     (mul_pos ((by norm_num : (0 : ℝ) < 433 / 125).trans_le hshared)
@@ -239,7 +239,7 @@ theorem not_evenComparison_six_five (hx : 237 / 50 ≤ x) (hx' : x < 6) :
     show upperBound 6 x 5 = _ from upperBound_six_odd x 2,
     show upperBound 6 x (5 - 1) = _ from upperBound_six_even x 1,
     show upperBound 6 x (5 + 2) = _ from upperBound_six_odd x 3,
-    show lowerBound 6 x (5 + 2) = _ from lowerBound_six_odd x 2]
+    show lowerBound 6 x (upperBound 6 x) (5 + 2) = _ from lowerBound_six_odd x 2]
   refine lt_of_le_of_lt (add_le_add_left (mul_le_mul_of_nonneg_left hop (mul_nonneg
     (by exact one_div_nonneg.2 (le_trans (by norm_num) (doubledFactor_six_ge 1))) (sq_nonneg _))) _) ?_
   have hδ : 0 < 6 - x := by linarith
@@ -252,7 +252,7 @@ theorem not_evenComparison_six_five (hx : 237 / 50 ≤ x) (hx' : x < 6) :
   positivity
 
 theorem not_evenComparison_six_six (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ EvenComparison 6 x 6 := by
+    ¬ EvenComparison 6 x (upperBound 6 x) 6 := by
   have hshared := (sharedFactor_six_bounds 1).1
   have hop := operatorBound_sq_le (N := 6) (m := 6)
     (mul_pos ((by norm_num : (0 : ℝ) < 433 / 125).trans_le hshared)
@@ -280,7 +280,7 @@ theorem not_evenComparison_six_six (hx : 237 / 50 ≤ x) (hx' : x < 6) :
   positivity
 
 theorem not_evenComparison_six_seven (hx : 237 / 50 ≤ x) (hx' : x < 6) :
-    ¬ EvenComparison 6 x 7 := by
+    ¬ EvenComparison 6 x (upperBound 6 x) 7 := by
   have hshared := (sharedFactor_six_bounds 3).1
   have hop := operatorBound_sq_le (N := 6) (m := 7)
     (mul_pos ((by norm_num : (0 : ℝ) < 433 / 125).trans_le hshared)
@@ -294,7 +294,7 @@ theorem not_evenComparison_six_seven (hx : 237 / 50 ≤ x) (hx' : x < 6) :
     show upperBound 6 x 7 = _ from upperBound_six_odd x 3,
     show upperBound 6 x (7 - 1) = _ from upperBound_six_even x 2,
     show upperBound 6 x (7 + 2) = _ from upperBound_six_odd x 4,
-    show lowerBound 6 x (7 + 2) = _ from lowerBound_six_odd x 3]
+    show lowerBound 6 x (upperBound 6 x) (7 + 2) = _ from lowerBound_six_odd x 3]
   refine lt_of_le_of_lt (add_le_add_left (mul_le_mul_of_nonneg_left hop (mul_nonneg
     (by exact one_div_nonneg.2 (le_trans (by norm_num) (doubledFactor_six_ge 2))) (sq_nonneg _))) _) ?_
   have hδ : 0 < 6 - x := by linarith
@@ -361,7 +361,7 @@ theorem even_gap_six_ge (hx : 237 / 50 ≤ x) (hx' : x < 6) {j : ℕ} (hj : 6 �
   positivity
 
 theorem lowerBound_six_even_le (hx : 237 / 50 ≤ x) (hx' : x < 6) (i : ℕ) :
-    lowerBound 6 x (2 * (i + 1)) ≤ x * (6 - x) / 6 / (577 / 1000) * endedDimension 6 i := by
+    lowerBound 6 x (upperBound 6 x) (2 * (i + 1)) ≤ x * (6 - x) / 6 / (577 / 1000) * endedDimension 6 i := by
   have h := isSpread_six.l_pos i
   have hδ : 0 < 6 - x := by linarith
   have hx0 : 0 < x := by linarith
@@ -372,7 +372,7 @@ theorem lowerBound_six_even_le (hx : 237 / 50 ≤ x) (hx' : x < 6) (i : ℕ) :
     _ = _ := by ring
 
 theorem lowerBound_six_odd_le (hx' : x < 6) (i : ℕ) :
-    lowerBound 6 x (2 * (i + 1) + 1) ≤
+    lowerBound 6 x (upperBound 6 x) (2 * (i + 1) + 1) ≤
       x ^ 2 * ((6 - x) * (16 - x) / 20) / (433 / 125) * dimension 6 i := by
   have h := isSpread_six.d_pos i
   have hδ : 0 < 6 - x := by linarith
@@ -445,7 +445,7 @@ theorem even_odd_constant_six (hx : 237 / 50 ≤ x) (hx' : x < 6) :
     _ = _ := by ring
 
 theorem not_oddComparison_six_even (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ} (hi : 1 ≤ i) :
-    ¬ OddComparison 6 x (2 * (i + 2)) := by
+    ¬ OddComparison 6 x (upperBound 6 x) (2 * (i + 2)) := by
   have hδ : 0 < 6 - x := by linarith
   have hδ' : 0 < 16 - x := by linarith
   rw [OddComparison, ite_eq_left (by simp), mul_one, not_le]
@@ -462,7 +462,7 @@ theorem not_oddComparison_six_even (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ}
     _ = _ := by ring
 
 theorem not_oddComparison_six_odd (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ} (hi : 1 ≤ i) :
-    ¬ OddComparison 6 x (2 * (i + 2) + 1) := by
+    ¬ OddComparison 6 x (upperBound 6 x) (2 * (i + 2) + 1) := by
   have hδ : 0 < 6 - x := by linarith
   have hδ' : 0 < 16 - x := by linarith
   have hx0 : 0 < x := by linarith
@@ -479,7 +479,7 @@ theorem not_oddComparison_six_odd (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ} 
     _ = _ := by ring
 
 theorem not_evenComparison_six_even (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ} (hi : 1 ≤ i) :
-    ¬ EvenComparison 6 x (2 * (i + 3)) := by
+    ¬ EvenComparison 6 x (upperBound 6 x) (2 * (i + 3)) := by
   have hδ : 0 < 6 - x := by linarith
   have hδ' : 0 < 16 - x := by linarith
   have hx0 : 0 < x := by linarith
@@ -511,7 +511,7 @@ theorem not_evenComparison_six_even (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ
   linarith [show 6 * evenMass 6 (2 * (i + 3)) * endedDimension 6 (2 * i + 5) ≤ (1 : ℝ) from hC']
 
 theorem not_evenComparison_six_odd (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ} (hi : 2 ≤ i) :
-    ¬ EvenComparison 6 x (2 * (i + 2) + 1) := by
+    ¬ EvenComparison 6 x (upperBound 6 x) (2 * (i + 2) + 1) := by
   have hδ : 0 < 6 - x := by linarith
   have hδ' : 0 < 16 - x := by linarith
   have hx0 : 0 < x := by linarith
@@ -539,7 +539,7 @@ theorem not_evenComparison_six_odd (hx : 237 / 50 ≤ x) (hx' : x < 6) {i : ℕ}
     (lowerBound_six_odd_le hx' (i + 2))
 
 theorem not_comparison_six (hx : 237 / 50 ≤ x) (hx' : x < 6) {k : ℕ} (hk : 7 ≤ k) :
-    ¬ Comparison 6 x k := by
+    ¬ Comparison 6 x (upperBound 6 x) k := by
   rw [Comparison]
   split_ifs with hkeven
   · obtain ⟨m, rfl⟩ := hkeven.two_dvd

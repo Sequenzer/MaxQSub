@@ -70,7 +70,7 @@ theorem sharedFactor_bounds (hN : 8 ≤ N) (i : ℕ) :
   rw [sharedFactor, Nat.add_sub_cancel, heq]
   exact ⟨by linarith, by linarith [show 0 < 2 * N * endedDimension N i / dimension N (i + 1) by positivity]⟩
 
-theorem lowerBound_even_le (hN : 8 ≤ N) (i : ℕ) : lowerBound N (N - 2) (2 * (i + 1)) ≤
+theorem lowerBound_even_le (hN : 8 ≤ N) (i : ℕ) : lowerBound N (N - 2) (upperBound N (N - 2)) (2 * (i + 1)) ≤
     2 * (N - 2) * (N - 3) / ((N - 1) * (N - 4)) * endedDimension N i := by
   have h := endedDimension_pos (by linarith : 4 ≤ N) i
   have h0 : 0 < N := by linarith
@@ -85,7 +85,7 @@ theorem lowerBound_even_le (hN : 8 ≤ N) (i : ℕ) : lowerBound N (N - 2) (2 * 
         exact doubledFactor_ge hN i
     _ = _ := by field_simp
 
-theorem lowerBound_odd_le (hN : 8 ≤ N) (i : ℕ) : lowerBound N (N - 2) (2 * (i + 1) + 1) ≤
+theorem lowerBound_odd_le (hN : 8 ≤ N) (i : ℕ) : lowerBound N (N - 2) (upperBound N (N - 2)) (2 * (i + 1) + 1) ≤
     2 * (N - 3) * (N - 2) ^ 3 / (N * (N - 1) * (N - 4)) * dimension N i := by
   have h := dimension_pos (by linarith : 4 ≤ N) i
   have h0 : 0 < N := by linarith
@@ -245,7 +245,7 @@ theorem even_odd_constant (hN : 8 ≤ N) :
   positivity
 
 theorem not_oddComparison_even (hN : 8 ≤ N) (i : ℕ) :
-    ¬ OddComparison N (N - 2) (2 * (i + 2)) := by
+    ¬ OddComparison N (N - 2) (upperBound N (N - 2)) (2 * (i + 2)) := by
   have hN4 : 4 ≤ N := by linarith
   have h0 : 0 < N := by linarith
   have h1 : 0 < N - 1 := by linarith
@@ -263,7 +263,7 @@ theorem not_oddComparison_even (hN : 8 ≤ N) (i : ℕ) :
   nlinarith
 
 theorem not_oddComparison_odd (hN : 8 ≤ N) (i : ℕ) :
-    ¬ OddComparison N (N - 2) (2 * (i + 2) + 1) := by
+    ¬ OddComparison N (N - 2) (upperBound N (N - 2)) (2 * (i + 2) + 1) := by
   have hN4 : 4 ≤ N := by linarith
   have h0 : 0 < N := by linarith
   have h1 : 0 < N - 1 := by linarith
@@ -282,7 +282,7 @@ theorem not_oddComparison_odd (hN : 8 ≤ N) (i : ℕ) :
   linarith
 
 theorem not_evenComparison_even (hN : 8 ≤ N) (i : ℕ) :
-    ¬ EvenComparison N (N - 2) (2 * (i + 3)) := by
+    ¬ EvenComparison N (N - 2) (upperBound N (N - 2)) (2 * (i + 3)) := by
   have hN4 : 4 ≤ N := by linarith
   have h0 : 0 < N := by linarith
   have h1 : 0 < N - 1 := by linarith
@@ -320,7 +320,7 @@ theorem not_evenComparison_even (hN : 8 ≤ N) (i : ℕ) :
   linarith [show N * evenMass N (2 * (i + 3)) * endedDimension N (2 * i + 5) ≤ 1 from hC']
 
 theorem not_evenComparison_odd (hN : 8 ≤ N) (i : ℕ) :
-    ¬ EvenComparison N (N - 2) (2 * (i + 2) + 1) := by
+    ¬ EvenComparison N (N - 2) (upperBound N (N - 2)) (2 * (i + 2) + 1) := by
   have hN4 : 4 ≤ N := by linarith
   have h0 : 0 < N := by linarith
   have h1 : 0 < N - 1 := by linarith
@@ -383,15 +383,15 @@ theorem gap_eq {a b d d' : ℝ} (hd : 0 < d) (hdd : d < d') :
   have hsub : d' - d ≠ 0 := (sub_pos.2 hdd).ne'
   field_simp
 
-theorem not_oddComparison_three (hN : 8 ≤ N) : ¬ OddComparison N (N - 2) 3 := by
+theorem not_oddComparison_three (hN : 8 ≤ N) : ¬ OddComparison N (N - 2) (upperBound N (N - 2)) 3 := by
   have hU2 := upperBound_even hN 0
   have hU3 := upperBound_odd hN 1
   have hU4 := upperBound_even hN 1
   have hU5 := upperBound_odd hN 2
   have hgap := gap_eq (a := dimension (N - 2) 3) (b := dimension (N - 2) 4)
     (dimension_pos (by linarith : 4 ≤ N) 3) (dimension_lt_succ (five_le hN) 3)
-  have hL3 : lowerBound N (N - 2) 3 = (N - 2) ^ 2 * upperBound N (N - 2) 2 / sharedFactor N 1 := rfl
-  have hL5 : lowerBound N (N - 2) 5 = (N - 2) ^ 2 * upperBound N (N - 2) 4 / sharedFactor N 2 := rfl
+  have hL3 : lowerBound N (N - 2) (upperBound N (N - 2)) 3 = (N - 2) ^ 2 * upperBound N (N - 2) 2 / sharedFactor N 1 := rfl
+  have hL5 : lowerBound N (N - 2) (upperBound N (N - 2)) 5 = (N - 2) ^ 2 * upperBound N (N - 2) 4 / sharedFactor N 2 := rfl
   have hshared1 : sharedFactor N 1 = N - 2 * N * endedDimension N 0 / dimension N 1 := rfl
   have hshared2 : sharedFactor N 2 = N - 2 * N * endedDimension N 1 / dimension N 2 := rfl
   obtain ⟨u, rfl⟩ : ∃ u, N = u + 8 := ⟨N - 8, by ring⟩
@@ -427,7 +427,7 @@ theorem not_oddComparison_three (hN : 8 ≤ N) : ¬ OddComparison N (N - 2) 3 :=
     ring_nf
     positivity
 
-theorem not_evenComparison_four (hN : 8 ≤ N) : ¬ EvenComparison N (N - 2) 4 := by
+theorem not_evenComparison_four (hN : 8 ≤ N) : ¬ EvenComparison N (N - 2) (upperBound N (N - 2)) 4 := by
   have hU3 := upperBound_odd hN 1
   have hU4 := upperBound_even hN 1
   have hleft := even_left_eq (five_le hN) (N - 2) 3
@@ -467,7 +467,7 @@ theorem not_evenComparison_four (hN : 8 ≤ N) : ¬ EvenComparison N (N - 2) 4 :
   positivity
 
 theorem not_comparison_of_eight_le (hN : 8 ≤ N) {k : ℕ} (hk : 7 ≤ k) :
-    ¬ Comparison N (N - 2) k := by
+    ¬ Comparison N (N - 2) (upperBound N (N - 2)) k := by
   rw [Comparison]
   split_ifs with hkeven
   · obtain ⟨m, rfl⟩ := hkeven.two_dvd

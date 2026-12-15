@@ -73,10 +73,10 @@ theorem lower_raise_of_ge (h : j ≤ i) : lower (i + 2) (raise j T) I = raise j 
     rcases (show y ≤ x by omega).eq_or_lt with rfl | h
     exacts [merge_dup_succ_left T I y, merge_dup_of_gt T I h]
 
-variable {T} {p n : ℕ}
+variable {T} {n : ℕ}
 
-theorem lower_raise_of_killed (hT : IsKilled (2 * p - 1) n T) (hp : 1 ≤ p) (hpn : p ≤ n)
-    (hi : i < 2 * p + 1) (hj : j < 2 * p + 1) (hI : I.length = n) : lower j (raise i T) I =
+theorem lower_raise_of_killed {q : ℕ} (hT : IsKilled q n T) (hi : i ≤ q + 1) (hj : j ≤ q + 1)
+    (hi' : i < 2 * n + 1) (hj' : j < 2 * n + 1) (hI : I.length = n) : lower j (raise i T) I =
       ((if i = j then (weight N j : ℂ) else 0) + (if i + 1 = j then 1 else 0) +
         if i = j + 1 then 1 else 0) • T I := by
   rcases lt_trichotomy i j with h | rfl | h
@@ -228,7 +228,8 @@ theorem lower_refill (hN : 4 ≤ N) (hy : IsKilled (2 * p - 1) n y) (hp : 1 ≤ 
   rw [← lowerL_apply, refill, map_sum, Finset.sum_apply]
   simp only [map_smul, lowerL_apply, Pi.smul_apply]
   rw [Finset.sum_congr rfl fun i hi => by
-    rw [lower_raise_of_killed hy hp hpn (Finset.mem_range.1 hi) hj hI]]
+    have := Finset.mem_range.1 hi
+    rw [lower_raise_of_killed hy (by omega) (by omega) (by omega) (by omega) hI]]
   simp only [smul_smul]
   rw [← Finset.sum_smul, ← ite_zero_smul, ← Complex.ofReal_zero, ← apply_ite Complex.ofReal,
     ← refillCoefficient_sum hp hj hN]
@@ -282,6 +283,14 @@ omit [InnerProductSpace ℂ H] in
 theorem mass_nonneg (n : ℕ) (c : Word N → H) : 0 ≤ mass n c := by
   unfold mass
   positivity
+
+omit [InnerProductSpace ℂ H] in
+theorem mass_congr {c' : Word N → H} (h : ∀ I, I.length = n → c I = c' I) : mass n c = mass n c' :=
+  Finset.sum_congr rfl fun I hI => by rw [h I (mem_words.1 hI)]
+
+theorem mass_smul (β : ℝ) (c : Word N → H) : mass n ((β : ℂ) • c) = β ^ 2 * mass n c := by
+  simp only [mass, Pi.smul_apply, norm_smul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs,
+    Finset.mul_sum]
 
 theorem dot_congr {c' b' : Word N → H} (hc : ∀ I, I.length = n → c I = c' I)
     (hb : ∀ I, I.length = n → b I = b' I) : dot n c b = dot n c' b' :=

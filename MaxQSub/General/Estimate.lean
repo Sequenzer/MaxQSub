@@ -79,6 +79,10 @@ theorem slice_add (u' : Word N → ℂ) (K : Word N) :
     slice s (u + u') a K = slice s u a K + slice s u' a K := by
   simp [slice, add_smul, Finset.sum_add_distrib]
 
+theorem slice_real_smul (β : ℝ) : slice s ((β : ℂ) • u) a = (β : ℂ) • slice s u a := by
+  funext K
+  simp [slice, Finset.smul_sum, smul_smul]
+
 def gramForm (s : ℕ) (G : Kernel N) (a b : Word N → H) : ℂ :=
   ∑ L ∈ words N s, ∑ L' ∈ words N s, G L L' * ⟪a L, b L'⟫_ℂ
 
@@ -105,17 +109,17 @@ end Slice
 
 noncomputable def eigenvalue (x : ℝ) (p : ℕ) : ℝ := if p % 2 = 0 then x else 1
 
-structure IsList (x : ℝ) (b : Word N → H) : Prop where
+structure IsList (x : ℝ) (U : ℕ → ℝ) (b : Word N → H) : Prop where
   side : ∀ p ≥ 1, ∀ i < 2 * p + 1, i ≠ p → ∀ y : Word N → H, IsKilled (2 * p - 1) p y →
     dot p y (lower i b) = 0
   middle : ∀ p ≥ 1, ∀ I, I.length = p → lower p b I = (eigenvalue x p : ℂ) • b I
-  nonneg : ∀ s ≥ 1, 0 ≤ upperBound (N : ℝ) x s
+  nonneg : ∀ s ≥ 1, 0 ≤ U s
   bound : ∀ s ≥ 1, ∀ c : Word N → H, IsKilled (2 * s - 1) s c →
-    ‖dot s c b‖ ^ 2 ≤ mass s c * upperBound (N : ℝ) x s
+    ‖dot s c b‖ ^ 2 ≤ mass s c * U s
 
 section ListBounds
 
-variable {s t k i p : ℕ} {u z : Word N → ℂ} {a b : Word N → H} {x : ℝ}
+variable {s t k i p : ℕ} {u z : Word N → ℂ} {a b : Word N → H} {x : ℝ} {U : ℕ → ℝ}
 
 theorem dot_reverse (n : ℕ) (c b : Word N → H) :
     dot n (fun I => c I.reverse) (fun I => b I.reverse) = dot n c b :=
@@ -134,7 +138,7 @@ omit [InnerProductSpace ℂ H] in
 theorem mass_reverse (n : ℕ) (c : Word N → H) : mass n (fun I => c I.reverse) = mass n c :=
   sum_words_reverse n fun I => ‖c I‖ ^ 2
 
-theorem IsList.reverse (hb : IsList x b) : IsList x fun I => b I.reverse where
+theorem IsList.reverse (hb : IsList x U b) : IsList x U fun I => b I.reverse where
   side p hp i hi hne y hy := by
     rw [← hb.side p hp (2 * p - i) (by omega) (by omega) _ hy.reverse, ← dot_reverse]
     refine dot_congr (fun _ _ => rfl) fun I hI => ?_
@@ -154,22 +158,22 @@ theorem eigenvalue_sq (x : ℝ) (p : ℕ) : eigenvalue x p ^ 2 = if p % 2 = 0 th
   unfold eigenvalue
   split_ifs <;> ring
 
-theorem lowerBound_succ (hp : 1 ≤ p) (x : ℝ) : lowerBound (N : ℝ) x (p + 1) =
-    eigenvalue x p ^ 2 * upperBound (N : ℝ) x p / returnFactor N p := by
+theorem lowerBound_succ (hp : 1 ≤ p) (x : ℝ) (U : ℕ → ℝ) : lowerBound (N : ℝ) x U (p + 1) =
+    eigenvalue x p ^ 2 * U p / returnFactor N p := by
   obtain ⟨i, rfl | rfl⟩ := p.even_or_odd'
   · rw [returnFactor_even (by omega), lowerBound, ite_eq_right (by simp), eigenvalue_sq]
     simp [show (2 * i + 1) / 2 = i by omega]
   · rw [returnFactor_odd, lowerBound, ite_eq_left (by simp [Nat.even_add]), eigenvalue_sq]
     simp [show (2 * i + 1 + 1) / 2 = i + 1 by omega, Nat.add_mod]
 
-theorem lowerBound_nonneg (hN : 5 ≤ N) (hb : IsList x b) (hp : 1 ≤ p) :
-    0 ≤ lowerBound (N : ℝ) x (p + 1) := by
+theorem lowerBound_nonneg (hN : 5 ≤ N) (hb : IsList x U b) (hp : 1 ≤ p) :
+    0 ≤ lowerBound (N : ℝ) x U (p + 1) := by
   rw [lowerBound_succ hp]
   have := returnFactor_pos hN hp
   have := hb.nonneg p hp
   positivity
 
-theorem IsList.dot_lowerPart (hN : 4 ≤ N) (hb : IsList x b) (hp : 1 ≤ p) {T : Word N → H}
+theorem IsList.dot_lowerPart (hN : 4 ≤ N) (hb : IsList x U b) (hp : 1 ≤ p) {T : Word N → H}
     (hT : IsKilled (2 * p - 1) p (lower p T)) : dot (p + 1) (lowerPart p T) b =
       ((returnFactor N p)⁻¹ * eigenvalue x p : ℝ) * dot p (lower p T) b := by
   rw [dot_lowerPart_of_side hN le_rfl fun i hi hne => hb.side p hp i hi hne _ hT,
@@ -178,20 +182,20 @@ theorem IsList.dot_lowerPart (hN : 4 ≤ N) (hb : IsList x b) (hp : 1 ≤ p) {T 
   push_cast
   ring
 
-theorem IsList.norm_dot_lowerPart_le (hN : 5 ≤ N) (hb : IsList x b) (hp : 1 ≤ p) {T : Word N → H}
+theorem IsList.norm_dot_lowerPart_le (hN : 5 ≤ N) (hb : IsList x U b) (hp : 1 ≤ p) {T : Word N → H}
     (hT : IsSplit p p T) : ‖dot (p + 1) (lowerPart p T) b‖ ^ 2 ≤
-      mass (p + 1) (lowerPart p T) * lowerBound (N : ℝ) x (p + 1) := by
+      mass (p + 1) (lowerPart p T) * lowerBound (N : ℝ) x U (p + 1) := by
   have hθ := returnFactor_pos hN hp
   rw [hb.dot_lowerPart (by omega) hp hT.middle, mass_lowerPart hN hp le_rfl hT, norm_mul, mul_pow,
     Complex.norm_real, Real.norm_eq_abs, sq_abs, lowerBound_succ hp]
   calc ((returnFactor N p)⁻¹ * eigenvalue x p) ^ 2 * ‖dot p (lower p T) b‖ ^ 2
       ≤ ((returnFactor N p)⁻¹ * eigenvalue x p) ^ 2 *
-          (mass p (lower p T) * upperBound (N : ℝ) x p) := by
+          (mass p (lower p T) * U p) := by
         gcongr
         exact hb.bound p hp _ hT.middle
     _ = _ := by field_simp
 
-theorem slice_lowerPart (hN : 4 ≤ N) (ha : IsList x a) (hp : 1 ≤ p) {K : Word N} (hK : K.length = t)
+theorem slice_lowerPart (hN : 4 ≤ N) (ha : IsList x U a) (hp : 1 ≤ p) {K : Word N} (hK : K.length = t)
     (hz : ∀ i < 2 * p - 1, ∀ I, I.length = p + t - 1 → lower i (lower p z) I = 0) :
     slice (p + 1) (lowerPart p z) a K =
       (((returnFactor N p)⁻¹ * eigenvalue x p : ℝ) : ℂ) • slice p (lower p z) a K := by
@@ -225,7 +229,7 @@ section Projected
 
 open Matrix
 
-variable {s t : ℕ} {u : Word N → ℂ} {a : Word N → H} {x : ℝ}
+variable {s t : ℕ} {u : Word N → ℂ} {a : Word N → H} {x : ℝ} {U : ℕ → ℝ}
 
 noncomputable def transform (A : LetterMatrix N s) (a : Word N → H) : Word N → H := fun L =>
   ∑ h : Fin s → Fin N, vec A (L ++ (List.ofFn h).reverse) • a (List.ofFn h)
@@ -274,14 +278,82 @@ theorem matrixForm_projection (hN : 4 ≤ N) (a : Word N → H) :
   rw [← dot_self, hself, project, dot_transform_left, hstar]
   exact ⟨rfl, rfl⟩
 
+theorem map_project {H' : Type*} [NormedAddCommGroup H'] [InnerProductSpace ℂ H'] (ℓ : H →ₗ[ℂ] H')
+    (a : Word N → H) (L : Word N) : ℓ (project s a L) = project s (fun I => ℓ (a I)) L := by
+  simp [project, transform, map_sum, map_smul]
+
+theorem project_eq_zero_of_raise (hN : 4 ≤ N) {g : Word N → H} (r : ℕ → Word N → H)
+    (hg : ∀ I, I.length = s + 1 → g I = ∑ t ∈ Finset.range (2 * s + 1), raise t (r t) I)
+    {L : Word N} (hL : L.length = s + 1) : project (s + 1) g L = 0 := by
+  have hkilled : IsKilled (2 * (s + 1) - 1) (s + 1) (project (s + 1) g) :=
+    isKilled_transform le_rfl (fun i hi => generator_mul_partialProjection hN le_rfl hi) g
+  have hdot : dot (s + 1) (project (s + 1) g) g = 0 := by
+    rw [dot_congr (fun _ _ => rfl) hg, ← star_dot]
+    have : (fun I => ∑ t ∈ Finset.range (2 * s + 1), raise t (r t) I) =
+        ∑ t ∈ Finset.range (2 * s + 1), raise t (r t) := by
+      funext I
+      simp
+    rw [this, dot_sum_left, Finset.sum_eq_zero, star_zero]
+    intro t ht
+    rw [dot_raise (by simpa using ht)]
+    exact dot_eq_zero_right fun I hI => hkilled t (by simp at ht; omega) I (by omega)
+  have hmass : mass (s + 1) (project (s + 1) g) = 0 := by
+    have := (matrixForm_projection (s := s + 1) hN g).2
+    rw [hdot] at this
+    exact_mod_cast this.symm
+  exact eq_zero_of_mass_eq_zero hmass hL
+
 theorem mass_le_of_sq_le {m h : ℝ} (hm : 0 ≤ m) (hh : 0 ≤ h) (H : m ^ 2 ≤ m * h) : m ≤ h := by
   rcases hm.eq_or_lt with rfl | hpos
   · exact hh
   · rw [sq] at H
     exact le_of_mul_le_mul_left H hpos
 
-theorem mass_project_le_of_isList (hN : 4 ≤ N) (ha : IsList x a) (hs : 1 ≤ s) :
-    mass s (project s a) ≤ upperBound (N : ℝ) x s := by
+theorem mass_smul_complex (β : ℂ) (c : Word N → H) : mass s (β • c) = ‖β‖ ^ 2 * mass s c := by
+  simp only [mass, Pi.smul_apply, norm_smul, mul_pow, Finset.mul_sum]
+
+theorem IsList.bessel {b : Word N → H} (hb : IsList x U b) (hs : 1 ≤ s) {c₀ c₁ : Word N → H}
+    (h₀ : IsKilled (2 * s - 1) s c₀) (h₁ : IsKilled (2 * s - 1) s c₁) (horth : dot s c₀ c₁ = 0) :
+    ‖dot s c₀ b‖ ^ 2 / mass s c₀ + ‖dot s c₁ b‖ ^ 2 / mass s c₁ ≤ U s := by
+  set α₀ := dot s c₀ b
+  set α₁ := dot s c₁ b
+  set m₀ := mass s c₀
+  set m₁ := mass s c₁
+  set S := ‖α₀‖ ^ 2 / m₀ + ‖α₁‖ ^ 2 / m₁
+  have hS : 0 ≤ S := add_nonneg (div_nonneg (sq_nonneg _) (mass_nonneg _ _))
+    (div_nonneg (sq_nonneg _) (mass_nonneg _ _))
+  set k := (α₀ * ((m₀⁻¹ : ℝ) : ℂ)) • c₀ + (α₁ * ((m₁⁻¹ : ℝ) : ℂ)) • c₁
+  have hk : IsKilled (2 * s - 1) s k := fun i hi I hI => by
+    rw [← lowerL_apply, map_add, map_smul, map_smul, Pi.add_apply, Pi.smul_apply, Pi.smul_apply,
+      lowerL_apply, lowerL_apply, h₀ i hi I hI, h₁ i hi I hI, smul_zero, smul_zero, add_zero]
+  have hterm : ∀ (α : ℂ) (m : ℝ), star (α * ((m⁻¹ : ℝ) : ℂ)) * α = ((‖α‖ ^ 2 / m : ℝ) : ℂ) := by
+    intro α m
+    rw [star_mul', Complex.star_def, Complex.conj_ofReal, mul_comm, ← mul_assoc,
+      Complex.mul_conj']
+    push_cast
+    ring
+  have hdot : dot s k b = (S : ℂ) := by
+    rw [dot_add_left, dot_smul_left, dot_smul_left, hterm, hterm]
+    simp only [S]
+    push_cast
+    rfl
+  have hmass : mass s k = S := by
+    have horth' : dot s ((α₀ * ((m₀⁻¹ : ℝ) : ℂ)) • c₀) ((α₁ * ((m₁⁻¹ : ℝ) : ℂ)) • c₁) = 0 := by
+      rw [dot_smul_left, dot_smul_right, horth, mul_zero, mul_zero]
+    have hpiece : ∀ (α : ℂ) (m : ℝ), 0 ≤ m → ‖α * ((m⁻¹ : ℝ) : ℂ)‖ ^ 2 * m = ‖α‖ ^ 2 / m := by
+      intro α m hm
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_inv, abs_of_nonneg hm, mul_pow]
+      rcases hm.eq_or_lt with rfl | hm
+      · simp
+      · field_simp
+    rw [mass_add horth', mass_smul_complex, mass_smul_complex, hpiece _ _ (mass_nonneg _ _),
+      hpiece _ _ (mass_nonneg _ _)]
+  have hbound := hb.bound s hs k hk
+  rw [hdot, hmass, Complex.norm_real, Real.norm_eq_abs, sq_abs] at hbound
+  exact mass_le_of_sq_le hS (hb.nonneg s hs) hbound
+
+theorem mass_project_le_of_isList (hN : 4 ≤ N) (ha : IsList x U a) (hs : 1 ≤ s) :
+    mass s (project s a) ≤ U s := by
   have hbound := ha.bound s hs _ (isKilled_transform le_rfl
     (fun i hi => generator_mul_partialProjection hN le_rfl hi) a)
   rw [← project, (matrixForm_projection hN a).2, Complex.norm_real, Real.norm_eq_abs,
@@ -310,10 +382,10 @@ theorem slice_project (hN : 4 ≤ N) (hu : IsKilled (2 * s - 1) (s + t) u) (a : 
   refine Finset.sum_congr rfl fun g _ => ?_
   rw [star_mul', hstar, mul_comm]
 
-theorem mass_slice_le (hN : 4 ≤ N) (ha : IsList x a) (hs : 1 ≤ s)
+theorem mass_slice_le (hN : 4 ≤ N) (ha : IsList x U a) (hs : 1 ≤ s)
     (hfree : IsNoncrossing (2 * s) (gramVector s t u)) (hu : IsKilled (2 * s - 1) (s + t) u) :
     mass t (slice s u a) ≤
-      mass (s + t) u * (upperBound (N : ℝ) x s / dimension (N : ℝ) s) := by
+      mass (s + t) u * (U s / dimension (N : ℝ) s) := by
   have hform := (matrixForm_projection (s := s) hN a).1
   have hm := mass_project_le_of_isList hN ha hs
   set m := mass s (project s a)
@@ -463,6 +535,47 @@ theorem sq_add_le_of_split {α β m₀ m₁ m₂ μ ν a b h r : ℝ} (hm₁ : 0
   rw [← mul_assoc]
   exact h₁.trans (mul_le_mul_of_nonneg_right hσν hh)
 
+theorem sq_add_add_le_of_bessel {α₀ α₁ β m₀ m₁ m₂ μ ν a b h r Z : ℝ} (hm₀ : 0 ≤ m₀) (hm₁ : 0 ≤ m₁)
+    (hm₂ : 0 ≤ m₂) (hμ : 0 ≤ μ) (hν : 0 ≤ ν) (hb : 0 ≤ b) (hab : b ≤ a) (hZ : 0 ≤ Z) (hr : 0 ≤ r)
+    (h₀ : α₀ ^ 2 ≤ m₀ * Z) (h₁ : α₁ ^ 2 ≤ m₁ * h) (h₂ : β ^ 2 ≤ m₂ * r)
+    (hbessel : α₀ ^ 2 / m₀ + α₁ ^ 2 / m₁ ≤ h) (hm : m₀ ≤ μ * a) (hm' : m₂ + m₁ ≤ ν * b) :
+    (α₀ + (α₁ + β)) ^ 2 ≤ (μ + ν) * ((a - b) * Z + b * (h + r)) := by
+  have hX : ∀ {α m c : ℝ}, 0 ≤ m → α ^ 2 ≤ m * c → α ^ 2 ≤ m * (α ^ 2 / m) := fun {α m c} hm hα => by
+    rcases hm.eq_or_lt with rfl | hm
+    · simpa using hα
+    · rw [mul_div_cancel₀ _ hm.ne']
+  have hX₀ := hX hm₀ h₀
+  have hX₁ := hX hm₁ h₁
+  have hX₀Z : α₀ ^ 2 / m₀ ≤ Z := by
+    rcases hm₀.eq_or_lt with rfl | hpos
+    · simpa using hZ
+    · rw [div_le_iff₀ hpos]
+      linarith
+  have hpart : α₀ ^ 2 ≤ μ * (a * (α₀ ^ 2 / m₀)) := by
+    rw [← mul_assoc]
+    exact hX₀.trans (mul_le_mul_of_nonneg_right hm (div_nonneg (sq_nonneg _) hm₀))
+  have hrest : (α₁ + β) ^ 2 ≤ ν * (b * (α₁ ^ 2 / m₁) + b * r) := by
+    rcases hb.eq_or_lt with rfl | hbpos
+    · have hm₁0 : m₁ = 0 := by linarith
+      have hm₂0 : m₂ = 0 := by linarith
+      rw [hm₁0, zero_mul] at h₁
+      rw [hm₂0, zero_mul] at h₂
+      have e₁ : α₁ = 0 := pow_eq_zero_iff two_ne_zero |>.1 (le_antisymm h₁ (sq_nonneg _))
+      have e₂ : β = 0 := pow_eq_zero_iff two_ne_zero |>.1 (le_antisymm h₂ (sq_nonneg _))
+      simp [e₁, e₂]
+    · have hsum := sq_add_le_of_mul (α := α₁) (β := β) (τ := m₁ / b) (σ := m₂ / b)
+        (P := b * (α₁ ^ 2 / m₁)) (Q := b * r) (div_nonneg hm₂ hbpos.le) (div_nonneg hm₁ hbpos.le)
+        (mul_nonneg hbpos.le (div_nonneg (sq_nonneg _) hm₁)) (mul_nonneg hbpos.le hr)
+        (by rw [show m₁ / b * (b * (α₁ ^ 2 / m₁)) = m₁ * (α₁ ^ 2 / m₁) by field_simp]; exact hX₁)
+        (by rw [show m₂ / b * (b * r) = m₂ * r by field_simp]; exact h₂)
+      refine hsum.trans (mul_le_mul_of_nonneg_right ?_ (by positivity))
+      rw [← add_div, div_le_iff₀ hbpos]
+      linarith
+  have hall := sq_add_le_of_mul hν hμ (mul_nonneg (hb.trans hab) (div_nonneg (sq_nonneg _) hm₀))
+    (add_nonneg (mul_nonneg hb (div_nonneg (sq_nonneg _) hm₁)) (mul_nonneg hb hr)) hpart hrest
+  refine hall.trans (mul_le_mul_of_nonneg_left ?_ (add_nonneg hμ hν))
+  nlinarith [mul_le_mul_of_nonneg_left hX₀Z (sub_nonneg.2 hab), mul_le_mul_of_nonneg_left hbessel hb]
+
 structure MagicUnitary.IsTwoCut {A : Type*} [CStarAlgebra A] (M : MagicUnitary N A) (p q : ℕ)
     (z : Word N → ℂ) : Prop where
   exotic : M.IsExotic (p + 1 + q + 1) z
@@ -472,7 +585,7 @@ structure MagicUnitary.IsTwoCut {A : Type*} [CStarAlgebra A] (M : MagicUnitary N
 section TwoCut
 
 variable {A : Type*} [CStarAlgebra A] {M : MagicUnitary N A} {p q i : ℕ} {z : Word N → ℂ}
-  {a b : Word N → H} {x : ℝ}
+  {a b : Word N → H} {x : ℝ} {U : ℕ → ℝ}
 
 namespace MagicUnitary.IsTwoCut
 
@@ -512,7 +625,7 @@ theorem slice_eq_add (z : Word N → ℂ) (p : ℕ) (a : Word N → H) : slice (
   rw [Pi.add_apply, ← slice_add, upperPart, add_sub_cancel]
 
 theorem slice_lowerPart (hN : 4 ≤ N) (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow (p + 1 + q))
-    (ha : IsList x a) (hp : 1 ≤ p) {K : Word N} (hK : K.length = q + 1) :
+    (ha : IsList x U a) (hp : 1 ≤ p) {K : Word N} (hK : K.length = q + 1) :
     slice (p + 1) (lowerPart p z) a K =
       ((((returnFactor N p)⁻¹ * eigenvalue x p : ℝ) : ℂ) • slice p (lower p z) a) K :=
   General.slice_lowerPart hN ha hp hK fun i hi I hI =>
@@ -524,16 +637,16 @@ theorem isKilled_slice_lower (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow (p + 
     hz.isExotic_lower.isKilled hlow (2 * p + j) (by omega) I (by omega)
 
 theorem dot_slice_lowerPart (hN : 4 ≤ N) (hz : M.IsTwoCut p q z)
-    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x a) (hp : 1 ≤ p) (c : Word N → H) :
+    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x U a) (hp : 1 ≤ p) (c : Word N → H) :
     dot (q + 1) (slice (p + 1) (lowerPart p z) a) c =
       ((returnFactor N p)⁻¹ * eigenvalue x p : ℝ) * dot (q + 1) (slice p (lower p z) a) c := by
   rw [dot_congr (fun K hK => hz.slice_lowerPart hN hlow ha hp hK) fun _ _ => rfl, dot_smul_left]
   simp
 
 theorem mass_slice_lowerPart_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
-    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x a) (hp : 1 ≤ p) (hpq : p ≤ q) :
+    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x U a) (hp : 1 ≤ p) (hpq : p ≤ q) :
     mass (q + 1) (slice (p + 1) (lowerPart p z) a) ≤ mass (p + 1 + q + 1) (lowerPart p z) *
-      (lowerBound (N : ℝ) x (p + 1) / dimension (N : ℝ) p) := by
+      (lowerBound (N : ℝ) x U (p + 1) / dimension (N : ℝ) p) := by
   have hθ := returnFactor_pos hN hp
   have hy := hz.isExotic_lower
   have hfix : M.IsFixed (p + (q + 1)) (lower p z) := by
@@ -550,19 +663,19 @@ theorem mass_slice_lowerPart_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
   rw [hscale, mass_lowerPart hN hp (by omega) (hz.isSplit hlow), lowerBound_succ hp]
   rw [show p + (q + 1) = p + 1 + q by ring] at hslice
   calc _ ≤ ((returnFactor N p)⁻¹ * eigenvalue x p) ^ 2 *
-        (mass (p + 1 + q) (lower p z) * (upperBound (N : ℝ) x p / dimension (N : ℝ) p)) := by gcongr
+        (mass (p + 1 + q) (lower p z) * (U p / dimension (N : ℝ) p)) := by gcongr
     _ = _ := by field_simp
 
 theorem mass_slice_upperPart_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
-    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x a) (hp : 1 ≤ p) (hpq : p + 1 < q) :
+    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x U a) (hp : 1 ≤ p) (hpq : p + 1 < q) :
     mass (q + 1) (slice (p + 1) (upperPart p z) a) ≤ mass (p + 1 + q + 1) (upperPart p z) *
-      (upperBound (N : ℝ) x (p + 1) / dimension (N : ℝ) (p + 1)) := by
+      (U (p + 1) / dimension (N : ℝ) (p + 1)) := by
   have hfix : M.IsFixed (p + 1 + (q + 1)) (upperPart p z) := hz.isFixed_upperPart
   exact mass_slice_le (t := q + 1) (by omega) ha (by omega) (hlow _ (by omega) _ hfix.gramVector)
     fun i hi I hI => isKilled_upperPart hN hp (by omega) (hz.isSplit hlow) i (by omega) I hI
 
 theorem dot_slice_parts (hN : 5 ≤ N) (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow (p + 1 + q))
-    (ha : IsList x a) (hp : 1 ≤ p) (hpq : p < q) :
+    (ha : IsList x U a) (hp : 1 ≤ p) (hpq : p < q) :
     dot (q + 1) (slice (p + 1) (lowerPart p z) a) (slice (p + 1) (upperPart p z) a) = 0 := by
   have hfix : M.IsFixed (p + 1 + (q + 1)) (upperPart p z) := hz.isFixed_upperPart
   have hy : M.IsFixed (p + (q + 1)) (lower p z) := by
@@ -592,11 +705,11 @@ theorem isSplit_slice (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow (p + 1 + q))
       (by omega) I hI) i hi K hK
 
 theorem norm_dot_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow (p + 1 + q))
-    (ha : IsList x a) (hb : IsList x b) (hp : 1 ≤ p) (hpq : p + 1 < q) :
+    (ha : IsList x U a) (hb : IsList x U b) (hp : 1 ≤ p) (hpq : p + 1 < q) :
     ‖dot (q + 1) (slice (p + 1) z a) b‖ ^ 2 ≤ mass (p + 1 + q + 1) z *
-      (max (lowerBound (N : ℝ) x (p + 1) / dimension (N : ℝ) p)
-          (upperBound (N : ℝ) x (p + 1) / dimension (N : ℝ) (p + 1)) * upperBound (N : ℝ) x (q + 1) +
-        upperBound (N : ℝ) x (p + 1) / dimension (N : ℝ) (p + 1) * lowerBound (N : ℝ) x (q + 1)) := by
+      (max (lowerBound (N : ℝ) x U (p + 1) / dimension (N : ℝ) p)
+          (U (p + 1) / dimension (N : ℝ) (p + 1)) * U (q + 1) +
+        U (p + 1) / dimension (N : ℝ) (p + 1) * lowerBound (N : ℝ) x U (q + 1)) := by
   have hN' : (4 : ℝ) ≤ N := by exact_mod_cast (by omega : 4 ≤ N)
   set c₀ := slice (p + 1) (lowerPart p z) a with hc₀
   set c := slice (p + 1) (upperPart p z) a with hc
@@ -636,6 +749,65 @@ theorem norm_dot_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z) (hlow : M.IsFreeBelow
       (div_nonneg (ha.nonneg _ (by omega)) (dimension_pos hN' _).le) (hb.nonneg _ (by omega))
       (lowerBound_nonneg hN hb (by omega)) h₁ h₂ hm₀ hm)
 
+theorem norm_dot_le_of_subspace (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
+    (hlow : M.IsFreeBelow (p + 1 + q)) (ha : IsList x U a) (hb : IsList x U b) (hp : 1 ≤ p)
+    (hpq : p + 1 < q) (S : Submodule ℂ H) (haS : ∀ L, L.length = p → project p a L ∈ S) {Z : ℝ}
+    (hZ0 : 0 ≤ Z) (hZ : ∀ c, IsKilled (2 * (q + 1) - 1) (q + 1) c →
+      (∀ K, K.length = q + 1 → c K ∈ S) → ‖dot (q + 1) c b‖ ^ 2 ≤ mass (q + 1) c * Z)
+    (hab : U (p + 1) / dimension (N : ℝ) (p + 1) ≤
+      lowerBound (N : ℝ) x U (p + 1) / dimension (N : ℝ) p) :
+    ‖dot (q + 1) (slice (p + 1) z a) b‖ ^ 2 ≤ mass (p + 1 + q + 1) z *
+      ((lowerBound (N : ℝ) x U (p + 1) / dimension (N : ℝ) p -
+          U (p + 1) / dimension (N : ℝ) (p + 1)) * Z +
+        U (p + 1) / dimension (N : ℝ) (p + 1) * (U (q + 1) + lowerBound (N : ℝ) x U (q + 1))) := by
+  have hN' : (4 : ℝ) ≤ N := by exact_mod_cast (by omega : 4 ≤ N)
+  set c₀ := slice (p + 1) (lowerPart p z) a with hc₀
+  set c := slice (p + 1) (upperPart p z) a with hc
+  have hsplit := hz.isSplit_slice hlow a
+  have hkilled : IsKilled (2 * (q + 1) - 1) (q + 1) c₀ := by
+    intro i hi K hK
+    rw [lower_congr (m := q) (by omega) (fun J hJ => hz.slice_lowerPart (by omega) hlow ha hp hJ)
+      (by omega), ← lowerL_apply, map_smul, lowerL_apply, Pi.smul_apply,
+      hz.isKilled_slice_lower hlow a i hi K hK, smul_zero]
+  have hkilled' := isKilled_upperPart hN (by omega) le_rfl hsplit
+  have horth : dot (q + 1) c₀ (upperPart q c) = 0 := by
+    have h₁ : dot (q + 1) (lowerPart q c) c₀ = 0 := by
+      have hzero : ∀ i < 2 * q + 1, dot q (lower q c) (lower i c₀) = 0 := fun i hi =>
+        dot_eq_zero_right fun I hI => hkilled i (by omega) I (by omega)
+      rw [dot_lowerPart_of_side (by omega) le_rfl fun i hi _ => hzero i hi, hzero q (by omega),
+        mul_zero]
+    rw [upperPart, dot_sub_right, hz.dot_slice_parts hN hlow ha hp (by omega), ← star_dot, h₁,
+      star_zero, sub_zero]
+  have hu : IsKilled (2 * p - 1) (p + (q + 1)) (lower p z) := fun i hi I hI =>
+    hz.isExotic_lower.isKilled hlow i (by omega) I (by omega)
+  have hmem : ∀ K, K.length = q + 1 → c₀ K ∈ S := fun K hK => by
+    rw [hc₀, hz.slice_lowerPart (by omega) hlow ha hp hK, Pi.smul_apply,
+      ← slice_project (by omega) hu a hK]
+    exact S.smul_mem _ (S.sum_mem fun L hL => S.smul_mem _ (haS L (mem_words.1 hL)))
+  have hdot : dot (q + 1) (slice (p + 1) z a) b =
+      dot (q + 1) c₀ b + (dot (q + 1) (upperPart q c) b + dot (q + 1) (lowerPart q c) b) := by
+    rw [slice_eq_add, ← hc₀, ← hc, ← dot_add_left, ← dot_add_left, ← add_assoc]
+    congr 1
+    rw [upperPart]
+    abel
+  have h₀ := hZ c₀ hkilled hmem
+  have h₁ := hb.bound (q + 1) (by omega) _ hkilled'
+  have h₂ := hb.norm_dot_lowerPart_le hN (by omega) hsplit
+  have hbessel := hb.bessel (by omega) hkilled hkilled' horth
+  have hm₀ := hz.mass_slice_lowerPart_le hN hlow ha hp (by omega)
+  have hm := hz.mass_slice_upperPart_le hN hlow ha hp hpq
+  rw [← hc, mass_eq_add hN (by omega) le_rfl hsplit] at hm
+  rw [hdot, mass_eq_add hN hp (by omega) (hz.isSplit hlow)]
+  have htri : ‖dot (q + 1) c₀ b + (dot (q + 1) (upperPart q c) b + dot (q + 1) (lowerPart q c) b)‖ ≤
+      ‖dot (q + 1) c₀ b‖ + (‖dot (q + 1) (upperPart q c) b‖ + ‖dot (q + 1) (lowerPart q c) b‖) :=
+    (norm_add_le _ _).trans (by gcongr; exact norm_add_le _ _)
+  refine (pow_le_pow_left₀ (norm_nonneg _) htri 2).trans ?_
+  exact sq_add_add_le_of_bessel (mass_nonneg (q + 1) c₀) (mass_nonneg (q + 1) (upperPart q c))
+    (mass_nonneg (q + 1) (lowerPart q c)) (mass_nonneg (p + 1 + q + 1) (lowerPart p z))
+    (mass_nonneg (p + 1 + q + 1) (upperPart p z))
+    (div_nonneg (ha.nonneg _ (by omega)) (dimension_pos hN' _).le)
+    hab hZ0 (lowerBound_nonneg hN hb (by omega)) h₀ h₁ h₂ hbessel hm₀ hm
+
 end MagicUnitary.IsTwoCut
 
 end TwoCut
@@ -672,6 +844,51 @@ theorem isOperatorBound_one : IsOperatorBound H M m 1 where
   nonneg := zero_le_one
   bound y _ a := by simpa [two_mul] using mass_slice_le_mul m m y a
 
+theorem IsOperatorBound.mass_slice_le (hN : 4 ≤ N) (hc : IsOperatorBound H M m c)
+    {y r : Word N → ℂ} (hr : M.IsExotic (2 * m) r) (hgram : ∀ g h : Fin m → Fin N,
+      intervalGram m y (List.ofFn g) (List.ofFn h) =
+        ((mass (2 * m) y / dimension (N : ℝ) m : ℝ) : ℂ) * partialProjection N m (2 * m - 1) g h +
+          r (List.ofFn g ++ (List.ofFn h).reverse)) (a : Word N → H) :
+    mass m (slice m y a) ≤
+      (mass (2 * m) y / dimension (N : ℝ) m + c * √(mass (2 * m) r)) * mass m a := by
+  have hd := dimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) m
+  have hc0 := hc.nonneg
+  have hy0 := mass_nonneg (2 * m) y
+  have ha0 := mass_nonneg m a
+  have hr0 := mass_nonneg (2 * m) r
+  have key : (mass m (slice m y a) : ℂ) = (mass (2 * m) y / dimension (N : ℝ) m *
+      mass m (project m a) : ℝ) + dot m (slice m r a) fun K => a K.reverse := by
+    have hsecond : dot m (slice m r a) (fun K => a K.reverse) =
+        ∑ g : Fin m → Fin N, ∑ h : Fin m → Fin N, r (List.ofFn g ++ (List.ofFn h).reverse) *
+          ⟪a (List.ofFn g), a (List.ofFn h)⟫_ℂ := by
+      rw [dot, ← sum_words_reverse, sum_words_eq_sum_ofFn, Finset.sum_comm]
+      refine Finset.sum_congr rfl fun h _ => ?_
+      simp [slice, sum_inner, inner_smul_left, sum_words_eq_sum_ofFn]
+    rw [mass_slice, gramForm, sum_words_eq_sum_ofFn, Complex.ofReal_mul,
+      ← (matrixForm_projection hN a).1, matrixForm, hsecond, Finset.mul_sum,
+      ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun g _ => ?_
+    rw [sum_words_eq_sum_ofFn, Finset.mul_sum, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun h _ => by rw [hgram]; ring
+  have hdot : ‖dot m (slice m r a) fun K => a K.reverse‖ ≤ c * √(mass (2 * m) r) * mass m a := by
+    refine abs_le_of_sq_le_sq' ?_ (by positivity) |>.2
+    calc _ ≤ mass m (slice m r a) * mass m (fun K => a K.reverse) := norm_dot_le _ _ _
+      _ ≤ c ^ 2 * (mass (2 * m) r * mass m a) * mass m a := by
+          rw [mass_reverse]
+          gcongr
+          exact hc.bound r hr a
+      _ = _ := by rw [mul_pow, mul_pow, Real.sq_sqrt hr0]; ring
+  have hnorm := congrArg norm key
+  rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (mass_nonneg _ _)] at hnorm
+  rw [hnorm]
+  refine (norm_add_le _ _).trans ?_
+  have hp0 := mass_nonneg m (project m a)
+  rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+  calc _ ≤ mass (2 * m) y / dimension (N : ℝ) m * mass m a + c * √(mass (2 * m) r) * mass m a := by
+        gcongr
+        exact mass_project_le hN a
+    _ = _ := by ring
+
 theorem IsOperatorBound.improve (hN : 4 ≤ N) (hκ : 0 ≤ κ) (hM : M.HasRemainder m κ)
     (hc : IsOperatorBound H M m c) :
     IsOperatorBound H M m (√(1 / dimension (N : ℝ) m + c * κ)) where
@@ -679,67 +896,56 @@ theorem IsOperatorBound.improve (hN : 4 ≤ N) (hκ : 0 ≤ κ) (hM : M.HasRemai
   bound y hy a := by
     obtain ⟨r, hr, hmass, hgram⟩ := hM y hy
     have hd := dimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) m
-    have hc0 := hc.nonneg
     have hy0 := mass_nonneg (2 * m) y
-    have ha0 := mass_nonneg m a
-    have hr0 := mass_nonneg (2 * m) r
-    have key : (mass m (slice m y a) : ℂ) = (mass (2 * m) y / dimension (N : ℝ) m *
-        mass m (project m a) : ℝ) + dot m (slice m r a) fun K => a K.reverse := by
-      have hsecond : dot m (slice m r a) (fun K => a K.reverse) =
-          ∑ g : Fin m → Fin N, ∑ h : Fin m → Fin N, r (List.ofFn g ++ (List.ofFn h).reverse) *
-            ⟪a (List.ofFn g), a (List.ofFn h)⟫_ℂ := by
-        rw [dot, ← sum_words_reverse, sum_words_eq_sum_ofFn, Finset.sum_comm]
-        refine Finset.sum_congr rfl fun h _ => ?_
-        simp [slice, sum_inner, inner_smul_left, sum_words_eq_sum_ofFn]
-      rw [mass_slice, gramForm, sum_words_eq_sum_ofFn, Complex.ofReal_mul,
-        ← (matrixForm_projection hN a).1, matrixForm, hsecond, Finset.mul_sum,
-        ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun g _ => ?_
-      rw [sum_words_eq_sum_ofFn, Finset.mul_sum, ← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun h _ => by rw [hgram]; ring
-    have hdot : ‖dot m (slice m r a) fun K => a K.reverse‖ ≤
-        c * κ * (mass (2 * m) y * mass m a) := by
-      refine abs_le_of_sq_le_sq' ?_ (by positivity) |>.2
-      calc _ ≤ mass m (slice m r a) * mass m (fun K => a K.reverse) := norm_dot_le _ _ _
-        _ ≤ c ^ 2 * (κ ^ 2 * mass (2 * m) y ^ 2 * mass m a) * mass m a := by
-            rw [mass_reverse]
-            gcongr
-            exact (hc.bound r hr a).trans (by gcongr)
-        _ = _ := by ring
-    rw [Real.sq_sqrt (by positivity)]
-    have hnorm := congrArg norm key
-    rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (mass_nonneg _ _)] at hnorm
-    rw [hnorm]
-    refine (norm_add_le _ _).trans ?_
-    have hp0 := mass_nonneg m (project m a)
-    rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    calc _ ≤ mass (2 * m) y / dimension (N : ℝ) m * mass m a +
-          c * κ * (mass (2 * m) y * mass m a) := by
+    have hsqrt : √(mass (2 * m) r) ≤ κ * mass (2 * m) y := by
+      rw [Real.sqrt_le_left (by positivity)]
+      exact hmass.trans_eq (by ring)
+    rw [Real.sq_sqrt (by have := hc.nonneg; positivity)]
+    refine (hc.mass_slice_le hN hr hgram a).trans ?_
+    have := mul_le_mul_of_nonneg_left hsqrt hc.nonneg
+    have := mass_nonneg m a
+    calc _ ≤ (mass (2 * m) y / dimension (N : ℝ) m + c * (κ * mass (2 * m) y)) * mass m a := by
           gcongr
-          exact mass_project_le hN a
-      _ = _ := by ring
+      _ = _ := by field_simp
+
+variable (H M) in
+noncomputable def operatorNorm (m : ℕ) : ℝ := sInf {c | IsOperatorBound H M m c}
+
+theorem isOperatorBound_operatorNorm : IsOperatorBound H M m (operatorNorm H M m) := by
+  set S := {c | IsOperatorBound H M m c}
+  have hne : S.Nonempty := ⟨1, isOperatorBound_one⟩
+  have h0 : 0 ≤ sInf S := le_csInf hne fun c hc => hc.nonneg
+  refine ⟨h0, fun y hy a => ?_⟩
+  have hm : 0 ≤ mass (2 * m) y * mass m a := mul_nonneg (mass_nonneg _ _) (mass_nonneg _ _)
+  rcases hm.eq_or_lt with h | h
+  · have := isOperatorBound_one.bound y hy a
+    rw [← h] at this ⊢
+    simpa using this
+  · rw [← div_le_iff₀ h]
+    refine (Real.sqrt_le_left h0).1 (le_csInf hne fun c hc => ?_)
+    exact (Real.sqrt_le_left hc.nonneg).2 ((div_le_iff₀ h).2 (hc.bound y hy a))
+
+theorem IsOperatorBound.operatorNorm_le (hc : IsOperatorBound H M m c) : operatorNorm H M m ≤ c :=
+  csInf_le ⟨0, fun _ hc => hc.nonneg⟩ hc
+
+theorem exists_lt_mass_slice {ε : ℝ} (hε : 0 < ε) (hle : ε ≤ operatorNorm H M m) :
+    ∃ (y : Word N → ℂ) (a : Word N → H), M.IsExotic (2 * m) y ∧
+      (operatorNorm H M m - ε) ^ 2 * (mass (2 * m) y * mass m a) < mass m (slice m y a) := by
+  by_contra h
+  push Not at h
+  have := IsOperatorBound.operatorNorm_le (H := H) (M := M) (m := m)
+    ⟨by linarith, fun y hy a => h y a hy⟩
+  linarith
 
 theorem exists_isOperatorBound (hN : 4 ≤ N) (hκ : 0 ≤ κ) (hM : M.HasRemainder m κ) :
     IsOperatorBound H M m ((κ + √(κ ^ 2 + 4 / dimension (N : ℝ) m)) / 2) := by
-  set S := {c | IsOperatorBound H M m c} with hS
-  have hne : S.Nonempty := ⟨1, isOperatorBound_one⟩
-  have hbdd : BddBelow S := ⟨0, fun c hc => hc.nonneg⟩
+  have hmem := isOperatorBound_operatorNorm (H := H) (M := M) (m := m)
+  have h0 := hmem.nonneg
   have hd := dimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) m
-  have h0 : 0 ≤ sInf S := le_csInf hne fun c hc => hc.nonneg
-  have hmem : IsOperatorBound H M m (sInf S) := by
-    refine ⟨h0, fun y hy a => ?_⟩
-    have hm : 0 ≤ mass (2 * m) y * mass m a := mul_nonneg (mass_nonneg _ _) (mass_nonneg _ _)
-    rcases hm.eq_or_lt with h | h
-    · have := isOperatorBound_one.bound y hy a
-      rw [← h] at this ⊢
-      simpa using this
-    · rw [← div_le_iff₀ h]
-      refine (Real.sqrt_le_left h0).1 (le_csInf hne fun c hc => ?_)
-      exact (Real.sqrt_le_left hc.nonneg).2 ((div_le_iff₀ h).2 (hc.bound y hy a))
-  have hstep := csInf_le hbdd (hmem.improve hN hκ hM)
+  have hstep := (hmem.improve hN hκ hM).operatorNorm_le
   rw [Real.le_sqrt h0 (by positivity)] at hstep
-  have hle : sInf S ≤ (κ + √(κ ^ 2 + 4 / dimension (N : ℝ) m)) / 2 := by
-    have : 2 * sInf S - κ ≤ √(κ ^ 2 + 4 / dimension (N : ℝ) m) := by
+  have hle : operatorNorm H M m ≤ (κ + √(κ ^ 2 + 4 / dimension (N : ℝ) m)) / 2 := by
+    have : 2 * operatorNorm H M m - κ ≤ √(κ ^ 2 + 4 / dimension (N : ℝ) m) := by
       refine Real.le_sqrt_of_sq_le ?_
       have : 4 / dimension (N : ℝ) m = 4 * (1 / dimension (N : ℝ) m) := by ring
       rw [this]
@@ -754,14 +960,14 @@ end OperatorBound
 section Even
 
 variable {A : Type*} [CStarAlgebra A] {M : MagicUnitary N A} {p m : ℕ} {z : Word N → ℂ}
-  {a b : Word N → H} {x : ℝ}
+  {a b : Word N → H} {x : ℝ} {U : ℕ → ℝ}
 
 def IsRecut (a b : Word N → H) : Prop := ∀ (s t : ℕ) (u : Word N → ℂ),
   dot t (slice (s + 2) (MagicUnitary.rotate u) a) b = dot (t + 2) (slice s u a) b
 
-theorem IsList.norm_dot_le_of_isSplit (hN : 5 ≤ N) (hb : IsList x b) (hp : 1 ≤ p)
+theorem IsList.norm_dot_le_of_isSplit (hN : 5 ≤ N) (hb : IsList x U b) (hp : 1 ≤ p)
     {c : Word N → H} (hc : IsSplit p p c) : ‖dot (p + 1) c b‖ ^ 2 ≤
-      mass (p + 1) c * (upperBound (N : ℝ) x (p + 1) + lowerBound (N : ℝ) x (p + 1)) := by
+      mass (p + 1) c * (U (p + 1) + lowerBound (N : ℝ) x U (p + 1)) := by
   have hupper := hb.bound (p + 1) (by omega) _ fun i hi I hI =>
     isKilled_upperPart hN hp le_rfl hc i (by omega) I hI
   have hlower := hb.norm_dot_lowerPart_le hN hp hc
@@ -772,15 +978,17 @@ theorem IsList.norm_dot_le_of_isSplit (hN : 5 ≤ N) (hb : IsList x b) (hp : 1 �
     (sq_add_le_of_mul (mass_nonneg _ _) (mass_nonneg _ _) (hb.nonneg _ (by omega))
       (lowerBound_nonneg hN hb hp) hupper hlower)
 
-theorem MagicUnitary.IsTwoCut.norm_dot_even_le (hN : 5 ≤ N) (hp : 1 ≤ p)
+theorem MagicUnitary.IsTwoCut.norm_dot_even_le_add (hN : 5 ≤ N) (hp : 1 ≤ p)
     (hz : M.IsTwoCut p (p + 3) z) (hlow : M.IsFreeBelow (2 * (p + 2)))
-    (ha : IsList x a) (hb : IsList x b) (hab : IsRecut a b) {c Y : ℝ}
+    (ha : IsList x U a) (hb : IsList x U b) (hab : IsRecut a b) {c Y : ℝ}
     (hc : IsOperatorBound H M (p + 2) c) (hY : 0 ≤ Y)
     (hbound : ∀ T : Word N → H, IsSplit (p + 3) (p + 3) T →
       ‖dot (p + 3 + 1) T b‖ ^ 2 ≤ mass (p + 3 + 1) T * Y) :
-    ‖dot (p + 3 + 1) (slice (p + 1) z a) b‖ ^ 2 ≤ mass (p + 1 + (p + 3) + 1) z *
-      (eigenvalue x p ^ 2 / returnFactor N p * upperBound (N : ℝ) x (p + 2) ^ 2 * c ^ 2 +
-        upperBound (N : ℝ) x (p + 1) * Y / dimension (N : ℝ) (p + 1)) := by
+    ‖dot (p + 3 + 1) (slice (p + 1) z a) b‖ ≤
+      √(mass (p + 1 + (p + 3) + 1) (lowerPart p z) *
+        (eigenvalue x p ^ 2 / returnFactor N p * U (p + 2) ^ 2 * c ^ 2)) +
+      √(mass (p + 1 + (p + 3) + 1) (upperPart p z) *
+        (U (p + 1) * Y / dimension (N : ℝ) (p + 1))) := by
   have hN' : (4 : ℝ) ≤ N := by exact_mod_cast (by omega : 4 ≤ N)
   have hk : 2 * (p + 2) = p + 1 + (p + 3) := by ring
   rw [hk] at hlow
@@ -800,14 +1008,14 @@ theorem MagicUnitary.IsTwoCut.norm_dot_even_le (hN : 5 ≤ N) (hp : 1 ≤ p)
     hexotic.isKilled (by rwa [hk])
   have hlower : ‖dot (p + 3 + 1) (slice (p + 1) (lowerPart p z) a) b‖ ^ 2 ≤
       mass (p + 1 + (p + 3) + 1) (lowerPart p z) *
-        (eigenvalue x p ^ 2 / returnFactor N p * upperBound (N : ℝ) x (p + 2) ^ 2 * c ^ 2) := by
+        (eigenvalue x p ^ 2 / returnFactor N p * U (p + 2) ^ 2 * c ^ 2) := by
     rw [hz.dot_slice_lowerPart (by omega) hlow ha hp, show p + 3 + 1 = p + 2 + 2 by ring, ← hab,
       ← hy, norm_mul, mul_pow, Complex.norm_real, Real.norm_eq_abs, sq_abs,
       mass_lowerPart hN hp (by omega) (hz.isSplit hlow), ← hmass]
     have h₁ := hb.bound (p + 2) (by omega) (slice (p + 2) y a) (isKilled_slice fun j hj I hI =>
       hkilled _ (by omega) I (by omega))
     have h₂ : mass (p + 2) (slice (p + 2) y a) ≤
-        c ^ 2 * (mass (2 * (p + 2)) y * upperBound (N : ℝ) x (p + 2)) := by
+        c ^ 2 * (mass (2 * (p + 2)) y * U (p + 2)) := by
       have hproject : mass (p + 2) (slice (p + 2) y a) =
           mass (p + 2) (slice (p + 2) y (project (p + 2) a)) :=
         Finset.sum_congr rfl fun K hK => by
@@ -819,22 +1027,46 @@ theorem MagicUnitary.IsTwoCut.norm_dot_even_le (hN : 5 ≤ N) (hp : 1 ≤ p)
       gcongr
       exact mass_project_le_of_isList (by omega) ha (by omega)
     calc _ ≤ ((returnFactor N p)⁻¹ * eigenvalue x p) ^ 2 * (c ^ 2 * (mass (2 * (p + 2)) y *
-          upperBound (N : ℝ) x (p + 2)) * upperBound (N : ℝ) x (p + 2)) := by
+          U (p + 2)) * U (p + 2)) := by
           gcongr
           exact h₁.trans (by gcongr)
       _ = _ := by field_simp
   have hupper : ‖dot (p + 3 + 1) (slice (p + 1) (upperPart p z) a) b‖ ^ 2 ≤
       mass (p + 1 + (p + 3) + 1) (upperPart p z) *
-        (upperBound (N : ℝ) x (p + 1) * Y / dimension (N : ℝ) (p + 1)) := by
+        (U (p + 1) * Y / dimension (N : ℝ) (p + 1)) := by
     refine (hbound _ (hz.isSplit_slice hlow a)).trans ?_
     have := hz.mass_slice_upperPart_le hN hlow ha hp (by omega)
     calc _ ≤ mass (p + 1 + (p + 3) + 1) (upperPart p z) *
-          (upperBound (N : ℝ) x (p + 1) / dimension (N : ℝ) (p + 1)) * Y := by gcongr
+          (U (p + 1) / dimension (N : ℝ) (p + 1)) * Y := by gcongr
       _ = _ := by ring
-  rw [slice_eq_add, dot_add_left, mass_eq_add hN hp (by omega) (hz.isSplit hlow)]
-  exact (pow_le_pow_left₀ (norm_nonneg _) (norm_add_le _ _) 2).trans
-    (sq_add_le_of_mul (mass_nonneg _ _) (mass_nonneg _ _) (by positivity) (by positivity)
-      hlower hupper)
+  rw [slice_eq_add, dot_add_left]
+  exact (norm_add_le _ _).trans
+    (add_le_add (Real.le_sqrt_of_sq_le hlower) (Real.le_sqrt_of_sq_le hupper))
+
+theorem MagicUnitary.IsTwoCut.norm_dot_even_le (hN : 5 ≤ N) (hp : 1 ≤ p)
+    (hz : M.IsTwoCut p (p + 3) z) (hlow : M.IsFreeBelow (2 * (p + 2)))
+    (ha : IsList x U a) (hb : IsList x U b) (hab : IsRecut a b) {c Y : ℝ}
+    (hc : IsOperatorBound H M (p + 2) c) (hY : 0 ≤ Y)
+    (hbound : ∀ T : Word N → H, IsSplit (p + 3) (p + 3) T →
+      ‖dot (p + 3 + 1) T b‖ ^ 2 ≤ mass (p + 3 + 1) T * Y) :
+    ‖dot (p + 3 + 1) (slice (p + 1) z a) b‖ ^ 2 ≤ mass (p + 1 + (p + 3) + 1) z *
+      (eigenvalue x p ^ 2 / returnFactor N p * U (p + 2) ^ 2 * c ^ 2 +
+        U (p + 1) * Y / dimension (N : ℝ) (p + 1)) := by
+  have hk : 2 * (p + 2) = p + 1 + (p + 3) := by ring
+  have hθ := returnFactor_pos hN hp
+  have hd := dimension_pos (by exact_mod_cast (by omega : 4 ≤ N) : (4 : ℝ) ≤ N) (p + 1)
+  have hH := ha.nonneg (p + 2) (by omega)
+  have hs := ha.nonneg (p + 1) (by omega)
+  have hlow' := hlow
+  rw [hk] at hlow'
+  have hL := mass_nonneg (p + 1 + (p + 3) + 1) (lowerPart p z)
+  have hU := mass_nonneg (p + 1 + (p + 3) + 1) (upperPart p z)
+  rw [mass_eq_add hN hp (by omega) (hz.isSplit hlow')]
+  refine (pow_le_pow_left₀ (norm_nonneg _)
+    (hz.norm_dot_even_le_add hN hp hlow ha hb hab hc hY hbound) 2).trans
+    (sq_add_le_of_mul hU hL (by positivity) (by positivity) ?_ ?_)
+  · rw [Real.sq_sqrt (by positivity)]
+  · rw [Real.sq_sqrt (by positivity)]
 
 end Even
 

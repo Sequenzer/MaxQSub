@@ -41,4 +41,15 @@ theorem sum_words_reverse {E : Type*} [AddCommMonoid E] (r : ℕ) (f : Word N �
   Finset.sum_nbij' List.reverse List.reverse (by simp [mem_words]) (by simp [mem_words])
     (by simp) (by simp) (by simp)
 
+theorem sum_words_ends {E : Type*} [AddCommMonoid E] (n : ℕ) (f : Word N → E) :
+    ∑ K ∈ words N (n + 2), f K = ∑ i, ∑ l, ∑ J ∈ words N n, f (i :: (J ++ [l])) := by
+  rw [sum_words_succ]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [sum_words_add n 1, Finset.sum_comm]
+  simp [sum_words_succ, sum_words_zero]
+
+theorem sum_words_three {E : Type*} [AddCommMonoid E] (f : Word N → E) :
+    ∑ J ∈ words N 3, f J = ∑ j₁, ∑ j₂, ∑ j₃, f [j₁, j₂, j₃] := by
+  simp [sum_words_succ, sum_words_zero]
+
 end MaxQSub.General

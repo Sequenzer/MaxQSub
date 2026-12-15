@@ -148,8 +148,7 @@ theorem mass_sub_of_orth {β : ℝ} (hY : IsNoncrossing n Y)
       sub_self, mul_zero]
   have hsum := mass_add horth
   rw [add_sub_cancel] at hsum
-  have : mass n ((β : ℂ) • Y) = β ^ 2 * mass n Y := by
-    simp [mass, Finset.mul_sum, mul_pow]
+  have := mass_smul (n := n) β Y
   linarith
 
 theorem vec_kernelMatrix (s : ℕ) (w : Word N → ℂ) {L : Word N} (hL : L.length = 2 * r) :
@@ -358,13 +357,6 @@ theorem closeEnds_vec_letterPart (B : LetterMatrix N (r + 2)) {L : Word N}
     Fin.snoc_castSucc (α := fun _ => Fin N) a f 0
   simp [this, hg0, hh0]
 
-theorem mass_congr {H : Type*} [NormedAddCommGroup H] {X Y : Word N → H}
-    (h : ∀ L, L.length = n → X L = Y L) : mass n X = mass n Y :=
-  Finset.sum_congr rfl fun L hL => by rw [h L (mem_words.1 hL)]
-
-theorem mass_smul (β : ℝ) (Y : Word N → ℂ) : mass n ((β : ℂ) • Y) = β ^ 2 * mass n Y := by
-  simp [mass, Finset.mul_sum, mul_pow]
-
 theorem mass_vec_projection {B : LetterMatrix N r} {d : ℝ} (hstar : star B = B) (hB : B * B = B)
     (ht : trace B = d) : mass (2 * r) (vec B) = d := by
   have := mass_vec B
@@ -447,7 +439,7 @@ theorem mass_gramVector_eq (hN : 4 ≤ N) (hkilled : IsKilled (2 * r - 1) (r + s
     (hfree : IsNoncrossing (2 * r) (gramVector r s w)) :
     mass (2 * r) (gramVector r s w) = mass (r + s) w ^ 2 / dimension (N : ℝ) r := by
   have hd := dimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) r
-  rw [mass_congr (Y := ((mass (r + s) w / dimension (N : ℝ) r : ℝ) : ℂ) • _)
+  rw [mass_congr (c' := ((mass (r + s) w / dimension (N : ℝ) r : ℝ) : ℂ) • _)
     fun L hL => gramVector_eq hN hkilled hfree hL, mass_smul, mass_vec_projection
     (star_partialProjection _) (partialProjection_mul_self hN le_rfl) (trace_projection hN r)]
   field_simp
@@ -518,7 +510,7 @@ theorem mass_lower_gramVector_eq (hN : 4 ≤ N)
       mass (r + 1 + s) w ^ 2 / (N * endedDimension (N : ℝ) r) := by
   have hl := endedDimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) r
   have : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
-  rw [mass_congr (Y := ((mass (r + 1 + s) w / (N * endedDimension (N : ℝ) r) : ℝ) : ℂ) • _)
+  rw [mass_congr (c' := ((mass (r + 1 + s) w / (N * endedDimension (N : ℝ) r) : ℝ) : ℂ) • _)
     fun L hL => lower_gramVector_eq hN hkilled hfree hL, mass_smul, mass_lower_vec
     (commute_partialProjection_letterIs _ (by omega) le_rfl), mass_vec_projection
     (star_partialProjection _) (partialProjection_mul_self hN (by omega))
@@ -610,7 +602,7 @@ theorem mass_closeEnds_gramVector_eq (hN : 4 ≤ N)
       mass (r + 2 + s) w ^ 2 / (N * dimension (N : ℝ) (r + 1)) := by
   have hl := dimension_pos (by exact_mod_cast hN : (4 : ℝ) ≤ N) (r + 1)
   have : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
-  rw [mass_congr (Y := ((mass (r + 2 + s) w / (N * dimension (N : ℝ) (r + 1)) : ℝ) : ℂ) • _)
+  rw [mass_congr (c' := ((mass (r + 2 + s) w / (N * dimension (N : ℝ) (r + 1)) : ℝ) : ℂ) • _)
     fun L hL => closeEnds_gramVector_eq hN hkilled hfree hL, mass_smul, mass_closeEnds_vec
     (commute_innerProjection_letterIs (.inl rfl)) (commute_innerProjection_letterIs (.inr rfl)),
     mass_vec_projection star_innerProjection (innerProjection_mul_self hN)

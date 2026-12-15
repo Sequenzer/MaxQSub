@@ -978,7 +978,7 @@ theorem upperBound_even (N x : ℝ) (j : ℕ) :
     evenValue]
 
 theorem isList_right (hN : 4 ≤ N) (hι : φ.IsRepresentation ι) :
-    IsList x fun K => ι (M.right K) where
+    IsList x (upperBound (N : ℝ) x) fun K => ι (M.right K) where
   side p hp i hi hip y hy := by
     obtain ⟨j, hj, F, hF⟩ := exists_raise_right (M := M) i hi hip (by omega)
     have hlower : ∀ K, K.length = p → lower i (fun K => ι (M.right K)) K =

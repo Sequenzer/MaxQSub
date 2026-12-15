@@ -1,4 +1,5 @@
 import MaxQSub.General.Values
+import MaxQSub.General.Sharp
 import MaxQSub.General.Comparison
 
 namespace MaxQSub.General
@@ -164,6 +165,24 @@ theorem lower_iterate {n i : ℕ} (j : ℕ) (z : Word N → ℂ) (hi : i + 2 * j
       ih (by omega) (by simpa using hI)]
     simp [rotate]
 
+theorem IsTwoCut.mass_lower_second_eq (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
+    (hlow : M.IsFreeBelow (p + 1 + q)) (hq : 1 ≤ q) :
+    mass (p + 1 + q) (lower (2 * (p + 1) + q) z) =
+      returnFactor N q * mass (q + 1 + p + 1) (lowerPart q (MagicUnitary.conjReverse z)) := by
+  have hlow' : M.IsFreeBelow (q + 1 + p) := by
+    convert hlow using 1
+    ring
+  have hθ := returnFactor_pos hN hq
+  rw [mass_lowerPart hN hq (by omega) (hz.conjReverse.isSplit hlow'), mul_inv_cancel_left₀ hθ.ne']
+  symm
+  rw [show q + 1 + p = p + 1 + q by ring, ← mass_reverse]
+  refine Finset.sum_congr rfl fun I hI => ?_
+  rw [mem_words] at hI
+  have := lower_reverse (m := p + 1 + q + 1) (i := q) (by omega) z (I := I) (by omega)
+  rw [show 2 * (p + 1 + q + 1) - 2 - q = 2 * (p + 1) + q by omega] at this
+  rw [this, ← norm_star, star_lower]
+  simp [MagicUnitary.conjReverse]
+
 theorem IsTwoCut.mass_lower_second_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
     (hlow : M.IsFreeBelow (p + 1 + q)) (hq : 1 ≤ q) :
     mass (p + 1 + q) (lower (2 * (p + 1) + q) z) ≤
@@ -171,27 +190,14 @@ theorem IsTwoCut.mass_lower_second_le (hN : 5 ≤ N) (hz : M.IsTwoCut p q z)
   have hlow' : M.IsFreeBelow (q + 1 + p) := by
     convert hlow using 1
     ring
-  have hsplit := hz.conjReverse.isSplit hlow'
-  have hθ := returnFactor_pos hN hq
-  have hlower := mass_lowerPart hN hq (by omega) hsplit
-  have htotal := mass_eq_add hN hq (by omega) hsplit
+  have htotal := mass_eq_add hN hq (by omega) (hz.conjReverse.isSplit hlow')
   have hupper := mass_nonneg (q + 1 + p + 1) (upperPart q (MagicUnitary.conjReverse z))
-  have hleft : mass (q + 1 + p) (lower q (MagicUnitary.conjReverse z)) =
-      mass (p + 1 + q) (lower (2 * (p + 1) + q) z) := by
-    rw [show q + 1 + p = p + 1 + q by ring, ← mass_reverse]
-    refine Finset.sum_congr rfl fun I hI => ?_
-    rw [mem_words] at hI
-    have := lower_reverse (m := p + 1 + q + 1) (i := q) (by omega) z (I := I) (by omega)
-    rw [show 2 * (p + 1 + q + 1) - 2 - q = 2 * (p + 1) + q by omega] at this
-    rw [this, ← norm_star, star_lower]
-    simp [MagicUnitary.conjReverse]
   have hright : mass (q + 1 + p + 1) (MagicUnitary.conjReverse z) = mass (p + 1 + q + 1) z := by
     rw [mass_conjReverse]
     congr 1
     ring
-  rw [← hleft, ← hright, htotal, hlower]
-  have := mul_nonneg hθ.le hupper
-  rw [mul_add, mul_inv_cancel_left₀ hθ.ne']
+  rw [hz.mass_lower_second_eq hN hlow hq, ← hright, htotal]
+  have := mul_nonneg (returnFactor_pos hN hq).le hupper
   linarith
 
 theorem lower_endedDifference (hN : 4 ≤ N) (hm : 1 ≤ m) (hw : M.IsExotic (2 * m) w)
@@ -292,6 +298,15 @@ theorem evenMass_pos (hN : 5 ≤ N) (hm : 1 ≤ m) : 0 < evenMass (N : ℝ) m :=
   have : (0 : ℝ) < N := by linarith
   apply div_pos <;> linarith
 
+theorem plainDifference_gram (y : Word N → ℂ) (g h : Fin m → Fin N) :
+    intervalGram m y (List.ofFn g) (List.ofFn h) =
+      ((mass (2 * m) y / dimension (N : ℝ) m : ℝ) : ℂ) * partialProjection N m (2 * m - 1) g h +
+        plainDifference m m y (List.ofFn g ++ (List.ofFn h).reverse) := by
+  have hk : m + m = 2 * m := by ring
+  rw [plainDifference, Pi.sub_apply, Pi.smul_apply, vec_ofFn, vec_ofFn, hk, smul_eq_mul]
+  change _ = _ + (intervalGram m y (List.ofFn g) (List.ofFn h) - _)
+  ring
+
 theorem hasRemainder (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤ m)
     (hlow : M.IsFreeBelow (2 * m)) :
     M.HasRemainder m √(sharedFactor (N : ℝ) (sharedLength m) * evenMass (N : ℝ) m) := by
@@ -315,13 +330,10 @@ theorem hasRemainder (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤ m
   have hq : 1 ≤ q := by omega
   have hbound := hz.mass_lower_second_le hN (by convert hlow using 1; omega) hq
   rw [hlower, hmass, hfactor] at hbound
-  refine ⟨plainDifference m m y, hplain.1, ?_, fun g h => ?_⟩
-  · have hs : 0 < sharedFactor (N : ℝ) (sharedLength m) := hfactor ▸ returnFactor_pos hN hq
-    rw [Real.sq_sqrt (mul_nonneg hs.le (evenMass_pos hN (by omega)).le)]
-    exact hbound.trans_eq (by ring)
-  · rw [plainDifference, Pi.sub_apply, Pi.smul_apply, vec_ofFn, vec_ofFn, hk, smul_eq_mul]
-    change _ = _ + (intervalGram m y (List.ofFn g) (List.ofFn h) - _)
-    ring
+  refine ⟨plainDifference m m y, hplain.1, ?_, plainDifference_gram y⟩
+  have hs : 0 < sharedFactor (N : ℝ) (sharedLength m) := hfactor ▸ returnFactor_pos hN hq
+  rw [Real.sq_sqrt (mul_nonneg hs.le (evenMass_pos hN (by omega)).le)]
+  exact hbound.trans_eq (by ring)
 
 end Remainder
 
@@ -336,24 +348,19 @@ theorem isTwoCut_iterate {n c : ℕ} (hn : p + 1 + q + 1 = n) (hz : M.IsExotic n
 theorem norm_value_sq {v : ℝ} {c : ℂ} (h : c = v) : ‖c‖ ^ 2 = v ^ 2 := by
   rw [h, Complex.norm_real, Real.norm_eq_abs, sq_abs]
 
-theorem oddComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 2 ≤ m)
+theorem oddGap_le (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 2 ≤ m)
     (hw : M.IsExotic (2 * m + 1) w) (hunit : mass (2 * m + 1) w = 1)
-    (hlow : M.IsFreeBelow (2 * m + 1)) : OddComparison N x m := by
+    (hlow : M.IsFreeBelow (2 * m + 1)) {E : ℝ}
+    (estimate : ∀ p z, p + 1 = m → M.IsTwoCut p (m + 1) z →
+      ‖M.value ι m (m + 2) z‖ ^ 2 ≤ mass (2 * m + 2) z * E) :
+    (dimensionRatio (N : ℝ) x m - dimensionRatio (N : ℝ) x (m + 1)) ^ 2 /
+        (1 / dimension (N : ℝ) m - 1 / dimension (N : ℝ) (m + 1)) *
+          (if Even m then 1 else x ^ 2 / N) ≤ E := by
   have hN' : (5 : ℝ) ≤ N := by exact_mod_cast hN
   have hNpos : (0 : ℝ) < N := by linarith
-  have hlist := isList_right (by omega) hι
   set Δ := 1 / dimension (N : ℝ) m - 1 / dimension (N : ℝ) (m + 1) with hΔdef
   have hΔ : 0 < Δ := sub_pos.2 (one_div_lt_one_div_of_lt (dimension_pos (by linarith) m)
     (dimension_lt_succ hN' m))
-  have estimate : ∀ p z, p + 1 = m → M.IsTwoCut p (m + 1) z → ‖M.value ι m (m + 2) z‖ ^ 2 ≤
-      mass (2 * m + 2) z * (max (lowerBound (N : ℝ) x m / dimension (N : ℝ) (m - 1))
-        (upperBound (N : ℝ) x m / dimension (N : ℝ) m) * upperBound (N : ℝ) x (m + 2) +
-          upperBound (N : ℝ) x m / dimension (N : ℝ) m * lowerBound (N : ℝ) x (m + 2)) := by
-    rintro p z rfl hz
-    have := hz.norm_dot_le hN (by convert hlow using 1; ring) hlist.reverse hlist (by omega)
-      (by omega)
-    rwa [show p + 1 + (p + 1 + 1) + 1 = 2 * (p + 1) + 2 by ring] at this
-  rw [OddComparison, ← hΔdef]
   obtain ⟨j, rfl | rfl⟩ := m.even_or_odd'
   · have hk : 2 * j + 1 + 2 * j = 2 * (2 * j) + 1 := by ring
     obtain ⟨hexotic, hcut, -⟩ := plainDifference_spec (M := M) (w := w) (r := 2 * j + 1) (s := 2 * j) (by omega)
@@ -391,12 +398,22 @@ theorem oddComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 2 ≤ 
     field_simp at this ⊢
     linarith
 
-theorem evenComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤ m)
+theorem oddComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) {U : ℕ → ℝ}
+    (hlist : IsList x U fun K => ι (M.right K)) (hm : 2 ≤ m)
+    (hw : M.IsExotic (2 * m + 1) w) (hunit : mass (2 * m + 1) w = 1)
+    (hlow : M.IsFreeBelow (2 * m + 1)) : OddComparison N x U m :=
+  oddGap_le hN hι hm hw hunit hlow fun p z hp hz => by
+    subst hp
+    have := hz.norm_dot_le hN (by convert hlow using 1; ring) hlist.reverse hlist (by omega)
+      (by omega)
+    rwa [show p + 1 + (p + 1 + 1) + 1 = 2 * (p + 1) + 2 by ring] at this
+
+theorem evenComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) {U : ℕ → ℝ}
+    (hlist : IsList x U fun K => ι (M.right K)) (hm : 4 ≤ m)
     (hw : M.IsExotic (2 * m) w) (hunit : mass (2 * m) w = 1) (hlow : M.IsFreeBelow (2 * m)) :
-    EvenComparison N x m := by
+    EvenComparison N x U m := by
   have hN' : (5 : ℝ) ≤ N := by exact_mod_cast hN
   have hNpos : (0 : ℝ) < N := by linarith
-  have hlist := isList_right (by omega) hι
   have hC := evenMass_pos hN (by omega : 1 ≤ m)
   obtain ⟨p, q, z, hpq, hparity, hz, hmass, hvalue, -⟩ := exists_evenCut (by omega) hι hm hw hlow
   rw [hunit, one_pow, one_mul] at hmass
@@ -419,8 +436,8 @@ theorem evenComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤
         IsSplit (p + 3) (p + 3) T → ‖dot (p + 4) T fun K => ι (M.right K)‖ ^ 2 ≤
           mass (p + 4) T * Y) →
       x ^ 2 * (endedRatio (N : ℝ) x (m - 1) - endedRatio (N : ℝ) x m) ^ 2 /
-        (N ^ 2 * evenMass (N : ℝ) m) ≤ θ * upperBound (N : ℝ) x m ^ 2 * operatorBound (N : ℝ) m ^ 2 +
-          upperBound (N : ℝ) x (m - 1) * Y / dimension (N : ℝ) (m - 1) := by
+        (N ^ 2 * evenMass (N : ℝ) m) ≤ θ * U m ^ 2 * operatorBound (N : ℝ) m ^ 2 +
+          U (m - 1) * Y / dimension (N : ℝ) (m - 1) := by
     rintro p z Y θ rfl hz hmass hvalue rfl hY hbound
     have := hz.norm_dot_even_le hN (by omega) hlow hlist.reverse hlist (isRecut hι) hoperator hY
       hbound
@@ -449,7 +466,7 @@ theorem evenComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤
       congr 2
       omega
     · rw [hratio]
-      have hodd := hlist.nonneg 1 le_rfl
+      have hodd := (isList_right (by omega) hι).nonneg 1 le_rfl
       rw [show 1 = 2 * 0 + 1 from rfl, upperBound_odd, endedDimension, mul_one] at hodd
       have hprod : 0 ≤ x * (N - x) := by
         have := mul_nonneg hodd hNpos.le
@@ -477,15 +494,158 @@ theorem evenComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) (hm : 4 ≤
     · intro T hT
       exact hlist.norm_dot_le_of_isSplit hN (by omega) hT
 
+theorem sqrt_mul_split {L C A : ℝ} (hL : 0 ≤ L) (hC : 0 < C) :
+    √(L * A) = √(L / C) * √(C * A) := by
+  rw [← Real.sqrt_mul (div_nonneg hL hC.le)]
+  congr 1
+  field_simp
+
+theorem splitComparison (hN : 5 ≤ N) (hι : φ.IsRepresentation ι) {U : ℕ → ℝ}
+    (hlist : IsList x U fun K => ι (M.right K)) (hj : 1 ≤ j)
+    (hw : M.IsExotic (2 * (2 * j + 2)) w) (hunit : mass (2 * (2 * j + 2)) w = 1)
+    (hlow : M.IsFreeBelow (2 * (2 * j + 2))) : SplitComparison N x U (2 * j + 2) := by
+  have hN' : (5 : ℝ) ≤ N := by exact_mod_cast hN
+  have hC := evenMass_pos hN (by omega : 1 ≤ 2 * j + 2)
+  have hθ := returnFactor_pos hN (by omega : 1 ≤ 2 * j)
+  rw [returnFactor_even hj] at hθ
+  have hc := isOperatorBound_operatorNorm (H := H) (M := M) (m := 2 * j + 2)
+  have hc0 := hc.nonneg
+  have hUm := hlist.nonneg (2 * j + 2) (by omega)
+  have hY : 0 ≤ U (2 * j + 3 + 1) + lowerBound (N : ℝ) x U (2 * j + 3 + 1) :=
+    add_nonneg (hlist.nonneg _ (by omega)) (lowerBound_nonneg hN hlist (by omega))
+  have hU' := hlist.nonneg (2 * j + 1) (by omega)
+  have hd' := dimension_pos (by linarith : (4 : ℝ) ≤ N) (2 * j + 1)
+  have key : ∀ w', M.IsExotic (2 * (2 * j + 2)) w' → mass (2 * (2 * j + 2)) w' = 1 →
+      ∃ s t : ℝ, ∃ r, 0 ≤ s ∧ 0 ≤ t ∧ s ^ 2 + t ^ 2 = 1 ∧ M.IsExotic (2 * (2 * j + 2)) r ∧
+        (∀ g h : Fin (2 * j + 2) → Fin N, intervalGram (2 * j + 2) w' (List.ofFn g) (List.ofFn h) =
+          ((mass (2 * (2 * j + 2)) w' / dimension (N : ℝ) (2 * j + 2) : ℝ) : ℂ) *
+            partialProjection N (2 * j + 2) (2 * (2 * j + 2) - 1) g h +
+              r (List.ofFn g ++ (List.ofFn h).reverse)) ∧
+        √(mass (2 * (2 * j + 2)) r) =
+          s * √(sharedFactor (N : ℝ) j * evenMass (N : ℝ) (2 * j + 2)) ∧
+        x * (endedRatio (N : ℝ) x (2 * j + 1) - endedRatio (N : ℝ) x (2 * j + 2)) / N ≤
+          operatorNorm H M (2 * j + 2) * s *
+            √(x ^ 2 / sharedFactor (N : ℝ) j * evenMass (N : ℝ) (2 * j + 2)) * U (2 * j + 2) +
+          t * √(evenMass (N : ℝ) (2 * j + 2) * (U (2 * j + 1) *
+            (U (2 * j + 3 + 1) + lowerBound (N : ℝ) x U (2 * j + 3 + 1)) /
+              dimension (N : ℝ) (2 * j + 1))) := by
+    intro w' hw' hunit'
+    obtain ⟨p, q, z, hpq, hparity, hz, hmass, hvalue, hlower⟩ :=
+      exists_evenCut (by omega) hι (by omega) hw' hlow
+    rw [hunit', one_pow, one_mul] at hmass
+    rw [hunit', one_mul] at hvalue
+    obtain ⟨-, rfl⟩ | ⟨hodd, -⟩ := hparity
+    swap
+    · exact absurd ⟨j + 1, by ring⟩ hodd
+    obtain rfl : q = 2 * j := by omega
+    have hk : 2 * j + 2 + (2 * j + 2) = 2 * (2 * j + 2) := by ring
+    have hplain := plainDifference_spec (M := M) (r := 2 * j + 2) (s := 2 * j + 2) (by omega)
+      (by rw [hk]; exact hw'.fixed)
+      (by rw [hk]; exact fun i hi => hw'.isKilled hlow i (by omega))
+    have hlow' : M.IsFreeBelow (2 * j + 2 + 1 + 1 + 2 * j) := by
+      convert hlow using 1
+      ring
+    have hlow'' : M.IsFreeBelow (2 * j + 1 + (2 * j + 3)) := by
+      convert hlow using 1
+      ring
+    have hZ := hz.conjReverse
+    have hsplit := mass_eq_add hN (by omega : 1 ≤ 2 * j) (by omega) (hZ.isSplit hlow'')
+    have hremainder := hz.mass_lower_second_eq hN hlow' (by omega : 1 ≤ 2 * j)
+    rw [hlower, returnFactor_even hj] at hremainder
+    have hbound := hZ.norm_dot_even_le_add hN (by omega) (by convert hlow using 1)
+      hlist.reverse hlist (isRecut hι) hc hY fun T hT => hlist.norm_dot_le_of_isSplit hN
+        (by omega) hT
+    rw [eigenvalue, ite_eq_left (by omega), returnFactor_even hj] at hbound
+    have hnorm : ‖M.value ι (2 * j + 1) (2 * j + 4) (conjReverse z)‖ =
+        |x * (endedRatio (N : ℝ) x (2 * j + 1) - endedRatio (N : ℝ) x (2 * j + 2)) / N| := by
+      rw [← star_value, norm_star, hvalue, Complex.norm_real, Real.norm_eq_abs,
+        show 2 * j + 2 - 1 = 2 * j + 1 by omega]
+      congr 1
+      ring
+    have htotal : mass (2 * j + 1 + (2 * j + 3) + 1) (conjReverse z) =
+        evenMass (N : ℝ) (2 * j + 2) := by
+      rw [mass_conjReverse]
+      convert hmass using 2
+      ring
+    rw [hsplit] at htotal
+    have hL := mass_nonneg (2 * j + 1 + (2 * j + 3) + 1) (lowerPart (2 * j) (conjReverse z))
+    have hR := mass_nonneg (2 * j + 1 + (2 * j + 3) + 1) (upperPart (2 * j) (conjReverse z))
+    generalize mass (2 * j + 1 + (2 * j + 3) + 1) (lowerPart (2 * j) (conjReverse z)) = L
+      at hL htotal hremainder hbound
+    generalize mass (2 * j + 1 + (2 * j + 3) + 1) (upperPart (2 * j) (conjReverse z)) = R
+      at hR htotal hbound
+    refine ⟨√(L / evenMass (N : ℝ) (2 * j + 2)), √(R / evenMass (N : ℝ) (2 * j + 2)),
+      plainDifference (2 * j + 2) (2 * j + 2) w', Real.sqrt_nonneg _, Real.sqrt_nonneg _, ?_,
+      hplain.1, plainDifference_gram w', ?_, ?_⟩
+    · rw [Real.sq_sqrt (by positivity), Real.sq_sqrt (by positivity), ← add_div, htotal,
+        div_self hC.ne']
+    · rw [hremainder, mul_comm, sqrt_mul_split hL hC, mul_comm (evenMass _ _)]
+    · refine (le_abs_self _).trans (hnorm.symm.trans_le (hbound.trans_eq ?_))
+      rw [sqrt_mul_split hL hC, sqrt_mul_split hR hC,
+        show evenMass (N : ℝ) (2 * j + 2) * (x ^ 2 / sharedFactor (N : ℝ) j * U (2 * j + 2) ^ 2 *
+          operatorNorm H M (2 * j + 2) ^ 2) = (operatorNorm H M (2 * j + 2) * U (2 * j + 2)) ^ 2 *
+            (x ^ 2 / sharedFactor (N : ℝ) j * evenMass (N : ℝ) (2 * j + 2)) by ring,
+        Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (by positivity)]
+      ring
+  have hhalf : (2 * j + 2) / 2 - 1 = j := by omega
+  have hsub : 2 * j + 2 - 1 = 2 * j + 1 := by omega
+  have hadd : 2 * j + 2 + 2 = 2 * j + 3 + 1 := by ring
+  rw [SplitComparison, hhalf, hsub, hadd]
+  refine ⟨operatorNorm H M (2 * j + 2), hc0, fun ε hε hε' => ?_⟩
+  rcases lt_or_ge (operatorNorm H M (2 * j + 2)) ε with hlt | hle
+  · obtain ⟨s, t, r, hs, ht, hst, -, -, -, hv⟩ := key w hw hunit
+    refine ⟨s, t, hs, ht, hst, ?_, hv⟩
+    have : 0 ≤ operatorNorm H M (2 * j + 2) * s *
+        √(sharedFactor (N : ℝ) j * evenMass (N : ℝ) (2 * j + 2)) := by positivity
+    nlinarith
+  obtain ⟨y, a, hy, hgt⟩ := exists_lt_mass_slice (H := H) (M := M) (m := 2 * j + 2) hε hle
+  have hprod : 0 < mass (2 * (2 * j + 2)) y * mass (2 * j + 2) a := by
+    by_contra h0
+    have h0' := le_antisymm (not_lt.1 h0) (mul_nonneg (mass_nonneg _ _) (mass_nonneg _ _))
+    have := hc.bound y hy a
+    rw [h0', mul_zero] at this
+    rw [h0', mul_zero] at hgt
+    linarith
+  have hy0 : 0 < mass (2 * (2 * j + 2)) y := by
+    by_contra h0
+    rw [le_antisymm (not_lt.1 h0) (mass_nonneg _ _), zero_mul] at hprod
+    exact lt_irrefl _ hprod
+  have ha0 : 0 < mass (2 * j + 2) a := by
+    by_contra h0
+    rw [le_antisymm (not_lt.1 h0) (mass_nonneg _ _), mul_zero] at hprod
+    exact lt_irrefl _ hprod
+  have hβ : ((√(mass (2 * (2 * j + 2)) y))⁻¹) ^ 2 * mass (2 * (2 * j + 2)) y = 1 := by
+    rw [inv_pow, Real.sq_sqrt hy0.le, inv_mul_cancel₀ hy0.ne']
+  have hw' : mass (2 * (2 * j + 2)) ((((√(mass (2 * (2 * j + 2)) y))⁻¹ : ℝ) : ℂ) • y) = 1 := by
+    rw [mass_smul, hβ]
+  obtain ⟨s, t, r, hs, ht, hst, hr, hgram, hsqrt, hv⟩ := key _ (hy.smul _) hw'
+  refine ⟨s, t, hs, ht, hst, ?_, hv⟩
+  have hupper := hc.mass_slice_le (by omega) hr hgram a
+  rw [hw', hsqrt, slice_real_smul, mass_smul] at hupper
+  have hlt : (operatorNorm H M (2 * j + 2) - ε) ^ 2 * mass (2 * j + 2) a <
+      (1 / dimension (N : ℝ) (2 * j + 2) + operatorNorm H M (2 * j + 2) *
+        (s * √(sharedFactor (N : ℝ) j * evenMass (N : ℝ) (2 * j + 2)))) * mass (2 * j + 2) a := by
+    refine lt_of_lt_of_le ?_ hupper
+    have hβ0 : 0 < ((√(mass (2 * (2 * j + 2)) y))⁻¹) ^ 2 := by positivity
+    calc (operatorNorm H M (2 * j + 2) - ε) ^ 2 * mass (2 * j + 2) a =
+          ((√(mass (2 * (2 * j + 2)) y))⁻¹) ^ 2 * ((operatorNorm H M (2 * j + 2) - ε) ^ 2 *
+            (mass (2 * (2 * j + 2)) y * mass (2 * j + 2) a)) := by
+          linear_combination -((operatorNorm H M (2 * j + 2) - ε) ^ 2 * mass (2 * j + 2) a) * hβ
+      _ < _ := by gcongr
+  have := lt_of_mul_lt_mul_right hlt ha0.le
+  linarith
+
 theorem comparison_of_isExotic (hN : 5 ≤ N) (hk : 7 ≤ k) (hw : M.IsExotic k w) (hunit : mass k w = 1)
-    (hlow : M.IsFreeBelow k) (φ : M.SpectralState x) : Comparison N x k := by
+    (hlow : M.IsFreeBelow k) (φ : M.SpectralState x) {U : ℕ → ℝ} (hU : φ.HasListBound U) :
+    Comparison N x U k := by
   obtain ⟨H, _, _, ι, hι⟩ := φ.exists_representation
+  have hlist := hU H ι hι
   rw [Comparison]
   obtain ⟨m, rfl | rfl⟩ := k.even_or_odd'
   · rw [ite_eq_left (by simp), Nat.mul_div_cancel_left _ two_pos]
-    exact evenComparison hN hι (by omega) hw hunit hlow
+    exact evenComparison hN hι hlist (by omega) hw hunit hlow
   · rw [ite_eq_right (by simp), show (2 * m + 1) / 2 = m by omega]
-    exact oddComparison hN hι (by omega) hw hunit hlow
+    exact oddComparison hN hι hlist (by omega) hw hunit hlow
 
 end Comparisons
 
